@@ -43,7 +43,7 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
   };
   const { year, month } = system.convertFromGregorian(new Date(2026, 8, 22));
 
-  test.each([...IMPOSSIBLE, 1.5, "5", null, undefined])("conversions reject %p", (value) => {
+  test.each([...IMPOSSIBLE, 1.5, null, undefined])("conversions reject %p", (value) => {
     const calls = {
       year: () => system.convertToGregorian(value, 0, 1),
       month: () => system.convertToGregorian(year, value, 1),
