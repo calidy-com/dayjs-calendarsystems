@@ -11,7 +11,13 @@
 
 import CalendarSystemBase from "./CalendarSystemBase";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
-import { checkDate } from "../calendarUtils/guards";
+import {
+  checkDate,
+  checkGregorian,
+  checkJulianDay,
+  checkMonth,
+  checkValid,
+} from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
 export default class AmazighCalendarSystem extends CalendarSystemBase {
@@ -35,6 +41,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
    * @returns {Object} An object containing the Amazigh year, month, and day.
    */
   convertFromJulian(julianDayNumber) {
+    checkJulianDay(julianDayNumber);
     // The Julian Day starts at noon, not at midnight.
     julianDayNumber = julianDayNumber + 0.5;
     const [gy, gm, gd] = CalendarUtils.jd_to_gregorian(julianDayNumber);
@@ -59,31 +66,19 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     minute = 0,
     second = 0
   ) {
+    checkMonth(calendarYear, calendarMonth, this.monthsInYear(calendarYear));
     checkDate(calendarYear, calendarMonth, calendarDay);
     // Convert Amazigh year to Gregorian year
     const gregorianYear = calendarYear - 950; // Amazigh calendar starts in 950 BC in the Gregorian calendar
 
-    // Initial conversion without adjusting for Yennayer
-    let gregorianDate = {
-      year: gregorianYear,
-      month: calendarMonth,
-      day: calendarDay,
-    };
-
-    const yennayerGregorianDate = new Date(gregorianYear, 0, 14); // January is month 0 in JavaScript Date
-
-    // Calculate the Julian Day Number (JDN) for Yennayer
-    let julianDayYennayer = CalendarUtils.gregorian_to_jd(
-      yennayerGregorianDate.getFullYear(),
-      yennayerGregorianDate.getMonth() + 1,
-      yennayerGregorianDate.getDate()
-    );
+    // Calculate the Julian Day Number (JDN) for Yennayer, 14 January
+    const julianDayYennayer = CalendarUtils.gregorian_to_jd(gregorianYear, 1, 14);
 
     // Step 3: Calculate the total number of days from Yennayer to the given Amazigh date
     // Adjust month and day based on dayOfYear
     const daysInMonths = [
       31,
-      calendarYear % 4 === 0 ? 29 : 28,
+      this.isLeapYear(calendarYear) ? 29 : 28,
       31,
       30,
       31,
@@ -115,7 +110,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
   // Returns a zero-based month index
   // Expects a zero-based month index
   convertFromGregorian(date) {
-    date = this.validateDate(date);
+    date = checkValid(this.validateDate(date));
 
     const julianDay =
       CalendarUtils.gregorian_to_jd(
@@ -159,20 +154,20 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
       millisecond
     );
     const gregorianDateArray = CalendarUtils.jd_to_gregorian(julianDay);
-    return {
+    return checkGregorian({
       year: gregorianDateArray[0],
       month: gregorianDateArray[1] - 1, // -1 because the Gregorian month is 0-based
       day: gregorianDateArray[2],
-    };
+    });
   }
 
   isLeapYear(year = null) {
     if (year === null) {
       year = this.$y;
     }
-    // Amazigh calendar follows Julian calendar leap year rules (every 4 years, no exceptions)
-    // Convert to Gregorian year to determine leap year
-    const adjustedYear = year + 950;
+    // Yennayer is always 14 January here, so a year has the length of the
+    // Gregorian year it starts in.
+    const adjustedYear = year - 950;
     return (
       (adjustedYear % 4 === 0 && adjustedYear % 100 !== 0) ||
       adjustedYear % 400 === 0
@@ -187,6 +182,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month
    */
   daysInMonth(year, month) {
+    checkMonth(year, month, this.monthsInYear(year));
     // Amazigh calendar follows Julian calendar month structure
     // Months: 31, 28/29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
     const monthLengths = [
@@ -271,7 +267,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     // Determine the Amazigh month and day from the day of the year
     const daysInAmazighMonths = [
       31,
-      amazighYear % 4 === 0 ? 29 : 28,
+      this.isLeapYear(amazighYear) ? 29 : 28,
       31,
       30,
       31,

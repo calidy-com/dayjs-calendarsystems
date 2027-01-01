@@ -37,7 +37,7 @@ describe("startOf method with different calendar systems", () => {
   test("should return the start of the year in Hebrew calendar", () => {
     const date = dayjs("2022-09-30").toCalendarSystem("hebrew");
     const startOfYear = date.startOf("year");
-    expect(startOfYear.format("YYYY-MM-DD")).toBe("5783-01-01"); // Tishri 1, 5783
+    expect(startOfYear.format("YYYY-MM-DD")).toBe("5783-07-01"); // Tishri 1, 5783
   });
 
   test("should return the start of the year in Amazigh calendar", () => {

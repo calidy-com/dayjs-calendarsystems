@@ -21,10 +21,10 @@ const MAX_DAY = 1e8;
 
 /**
  * Throws for a day that no `Date` can hold. It also bounds the searches below,
- * which would run for a very long time. NaN passes and gives NaN fields.
+ * which would run for a very long time.
  */
 const checkRange = (dayNumber) => {
-  if (Math.abs(dayNumber) > MAX_DAY) {
+  if (!(Math.abs(dayNumber) <= MAX_DAY)) {
     throw new RangeError("Date outside the range of JavaScript dates");
   }
   return dayNumber;

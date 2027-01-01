@@ -8,6 +8,12 @@ describe("GregoryCalendarSystem", () => {
   });
 
   describe("Basic Conversions", () => {
+    test("convertToJulian should return the Julian Day", () => {
+      // It used to throw a ReferenceError.
+      expect(gregoryCalendar.convertToJulian(2000, 0, 1, 12)).toBe(2451545);
+      expect(gregoryCalendar.convertToJulian(1970, 0, 1)).toBe(2440587.5);
+    });
+
     test("convertFromGregory should return the same date", () => {
       const date = new Date(2023, 4, 14); // May 14, 2023
       const convertedDate = gregoryCalendar.convertFromGregorian(date);

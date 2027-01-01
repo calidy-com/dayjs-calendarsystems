@@ -101,7 +101,7 @@ describe("impossible dates", () => {
   });
 
   test("an invalid Date ends; 2.1.1 searched forever for its Persian year", () => {
-    expect(persian.convertFromGregorian(new Date(NaN)).year).toBeNaN();
+    expect(() => persian.convertFromGregorian(new Date(NaN))).toThrow(RangeError);
     expect(dayjs("nonsense").toCalendarSystem("persian").isValid()).toBe(false);
   });
 });

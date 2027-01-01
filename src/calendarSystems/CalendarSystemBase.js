@@ -7,6 +7,7 @@
  * @description see README.md file included in the project
  *
  */
+import { checkDate, checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
 // Possible calendars based on the Intl API:
@@ -74,13 +75,68 @@ export default class CalendarSystemBase {
     // );
   }
 
-  localeOverride(locale) {
+  /** 0-based index of the month that starts the year. */
+  get firstMonth() {
+    return 0;
+  }
+
+  /** Number of months in a year. Override `monthsBefore()` too if it varies. */
+  // eslint-disable-next-line no-unused-vars
+  monthsInYear(calendarYear) {
+    return 12;
+  }
+
+  /** Number of months between a fixed point and the start of a year. */
+  monthsBefore(calendarYear) {
+    return calendarYear * this.monthsInYear(calendarYear);
+  }
+
+  /**
+   * The year and position of a month given as a position (0 = first month of the
+   * year) that may lie outside the year. Every step covers most of the distance
+   * that is left, so the number of steps is small for any number of months.
+   */
+  normalizeMonth(calendarYear, position) {
+    checkDate(calendarYear, position, 1);
+    const target = this.monthsBefore(calendarYear) + position;
+    let year = calendarYear;
+    for (let step = 0; step < 50; step += 1) {
+      const before = this.monthsBefore(year);
+      const months = this.monthsInYear(year);
+      if (target >= before && target < before + months) {
+        return { year, position: target - before };
+      }
+      // Divided by more than a year can have, so it never goes too far.
+      year += Math.trunc((target - before) / (months + 1)) || Math.sign(target - before);
+    }
+    throw new RangeError("monthsBefore() and monthsInYear() contradict each other");
+  }
+
+  /**
+   * Number of days in a month (0-based). Calendars that know their month lengths
+   * override this; it is derived from the conversion otherwise.
+   */
+  daysInMonth(calendarYear, calendarMonth) {
+    checkMonth(calendarYear, calendarMonth, this.monthsInYear(calendarYear));
+    const start = (year, month) => {
+      const date = this.convertToGregorian(year, month, 1);
+      return Date.UTC(date.year, date.month, date.day) / 86400000;
+    };
+    const nextMonth = (calendarMonth + 1) % this.monthsInYear(calendarYear);
+    const next = start(
+      nextMonth === this.firstMonth ? calendarYear + 1 : calendarYear,
+      nextMonth
+    );
+    return next - start(calendarYear, calendarMonth);
+  }
+
+  /** Month names for a locale. The names can depend on the year (Hebrew). */
+  localeOverride(locale, calendarYear) {
+    const months = this.monthNames(locale, undefined, undefined, calendarYear);
     return {
       gregorianMonths: this.monthNames(locale, "gregory", "January"),
-      months: this.monthNames(locale),
-      monthsShort: this.monthNames(locale).map((month) =>
-        month.substring(0, 3)
-      ),
+      months,
+      monthsShort: months.map((month) => month.substring(0, 3)),
     };
   }
 

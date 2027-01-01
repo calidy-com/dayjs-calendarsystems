@@ -17,6 +17,7 @@ import {
   gregorianToDay,
   nativeToDay,
 } from "../calendarUtils/dayNumbers";
+import { checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 import {
   FIRST_YEAR,
@@ -146,6 +147,7 @@ export default class HijriCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month (29 or 30)
    */
   daysInMonth(year, month) {
+    checkMonth(year, month, UMM_AL_QURA.months);
     return UMM_AL_QURA.monthLength(year, month);
   }
 

@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['20', '22', '24']
-        tz: [UTC, Asia/Tehran, Asia/Riyadh, Pacific/Auckland, Europe/Paris]
+        tz: [UTC, Asia/Tehran, Asia/Riyadh, Pacific/Auckland, Europe/Paris, Europe/London, America/Sao_Paulo, Australia/Lord_Howe]
 
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +35,48 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Compare with ICU
-        run: npm run test:icu -- conversionRegressions
+        run: npm run test:icu -- conversionRegressions calendarInstances isolation impossibleDates
         env:
           CI: true
           TZ: ${{ matrix.tz }}
+
+      - name: Check types
+        run: npm run test:types
+
+  # Every hour near every clock change, in the zone of the process and in the zone
+  # of the object. `npm test` runs a sample of it.
+  clock-changes:
+    name: Clock changes (Day.js ${{ matrix.dayjs }}, process in ${{ matrix.tz }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [UTC, Europe/London, America/Sao_Paulo, Asia/Tehran, Pacific/Auckland, Australia/Lord_Howe]
+        # The oldest version that the plugin supports, and one that keeps the exact
+        # offset of a zone (since 1.11.22): objects in a zone differ between them.
+        dayjs: ['1.11.12', '1.11.23']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Install Day.js ${{ matrix.dayjs }}
+        run: npm install --no-save --legacy-peer-deps dayjs@${{ matrix.dayjs }}
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Compare with ICU
+        run: npm run test:matrix
+        env:
+          CI: true
+          MATRIX_EVERY: '1'
+          MATRIX_ZONE: ${{ matrix.tz }}

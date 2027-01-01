@@ -8,7 +8,6 @@
  *
  * `TZ` is read when a process starts, so each time zone gets its own process.
  */
-/* eslint-disable global-require, import/no-dynamic-require */
 const path = require('path');
 const { spawn } = require('child_process');
 const { hasCalendar } = require('./oracle');
@@ -39,6 +38,7 @@ function run() {
       ...checks.checkFactory(dayjs, calendar),
       ...checks.checkInstances(dayjs, calendar),
       ...checks.checkZones(dayjs, calendar),
+      ...checks.checkZonedArithmetic(dayjs, calendar),
     };
   });
   return report;

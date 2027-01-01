@@ -17,6 +17,7 @@ import {
   gregorianToDay,
   nativeToDay,
 } from "../calendarUtils/dayNumbers";
+import { checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
 // Day number of 1 Farvardin 1 AP (0622-03-21 Gregorian).
@@ -120,6 +121,7 @@ export default class PersianCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month
    */
   daysInMonth(year, month) {
+    checkMonth(year, month, PERSIAN.months);
     return PERSIAN.monthLength(year, month);
   }
 

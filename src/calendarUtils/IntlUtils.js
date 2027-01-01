@@ -6,9 +6,42 @@
  *
  */
 
-const formattersCache = {};
-const monthNamesCache = {};
-const shiftedSortedMonthNamesCache = {};
+/**
+ * Returns a function that remembers results by key. Locales can come from users,
+ * so the number of entries is limited.
+ */
+const createCache = (limit) => {
+  const entries = new Map();
+  return (key, create) => {
+    if (!entries.has(key)) {
+      const value = create();
+      if (entries.size >= limit) entries.clear();
+      entries.set(key, value);
+    }
+    return entries.get(key);
+  };
+};
+
+// Creating a formatter is slow and uses much memory. They work in UTC, because a
+// formatter keeps the time zone that the process had when it was created.
+const cachedFormatter = createCache(100);
+const cachedMonthNames = createCache(200);
+
+const monthFormatter = (locale) =>
+  cachedFormatter(
+    locale,
+    () => new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }),
+  );
+
+/** Formats the local calendar day of a `Date`. */
+const formatMonth = (locale, date) =>
+  monthFormatter(locale).format(
+    new Date(0).setUTCFullYear(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+    ),
+  );
 
 /**
  * Returns the localized name of a month.
@@ -17,18 +50,16 @@ const shiftedSortedMonthNamesCache = {};
  * @returns {string} The localized name of the month.
  */
 export function getLocalizedMonthName(monthIndex, locale = "en") {
-  if (!formattersCache[locale]) {
-    formattersCache[locale] = new Intl.DateTimeFormat(locale, {
-      month: "long",
-    });
-  }
-  return formattersCache[locale].format(new Date(2023, monthIndex));
+  return formatMonth(locale, new Date(2023, monthIndex));
+}
+
+/** Name of the month of a local date in a calendar that `Intl` knows. */
+export function getMonthName(locale, calendar, date) {
+  return formatMonth(`${locale}-u-ca-${calendar}`, date);
 }
 
 function getMonthNames(locale, calendar = "persian") {
-  const cacheKey = `${locale}-${calendar}`;
-
-  if (!monthNamesCache[cacheKey]) {
+  return cachedMonthNames(`${locale}-${calendar}`, () => {
     const monthNames = [];
     for (let i = 0; i < 12; i++) {
       if (calendar === "amazigh") {
@@ -36,32 +67,11 @@ function getMonthNames(locale, calendar = "persian") {
         monthNames.push(getLocalizedAmazighMonthName(i, locale));
       } else {
         // For other calendars, use Intl.DateTimeFormat
-      const date = new Date(2023, i, 1);
-      const formatter = new Intl.DateTimeFormat(`${locale}-u-ca-${calendar}`, {
-        month: "long",
-      });
-      monthNames.push(formatter.format(date));
+        monthNames.push(getMonthName(locale, calendar, new Date(2023, i, 1)));
       }
     }
-    monthNamesCache[cacheKey] = monthNames;
-  }
-
-  return monthNamesCache[cacheKey];
-}
-
-function shiftAndSortMonthNames(locale, firstMonthIndex, calendar = "persian") {
-  const cacheKey = `${locale}-${firstMonthIndex}-${calendar}`;
-
-  if (!shiftedSortedMonthNamesCache[cacheKey]) {
-    let monthNames = getMonthNames(locale, calendar);
-    monthNames = [
-      ...monthNames.slice(firstMonthIndex),
-      ...monthNames.slice(0, firstMonthIndex),
-    ];
-    shiftedSortedMonthNamesCache[cacheKey] = monthNames;
-  }
-
-  return shiftedSortedMonthNamesCache[cacheKey];
+    return monthNames;
+  });
 }
 
 /**
@@ -109,5 +119,10 @@ export function generateMonthNames(
   const monthsInEnglish = getMonthNames("en", calendar);
   const firstMonthIndex = monthsInEnglish.indexOf(firstMonthNameInEnglish);
 
-  return shiftAndSortMonthNames(locale, firstMonthIndex, calendar);
+  // A new array for every caller, who may change it.
+  const monthNames = getMonthNames(locale, calendar);
+  return [
+    ...monthNames.slice(firstMonthIndex),
+    ...monthNames.slice(0, firstMonthIndex),
+  ];
 }

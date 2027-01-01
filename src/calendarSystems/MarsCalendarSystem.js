@@ -29,19 +29,20 @@
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
+import {
+  checkDate,
+  checkGregorian,
+  checkMonth,
+  checkValid,
+} from "../calendarUtils/guards";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
 
 // Constants for Mars timekeeping
 const SECONDS_PER_SOL = 88775.244; // 24h 39m 35.244s
 const EARTH_DAYS_PER_SOL = 1.0274912517;
-const SOLS_PER_MARS_YEAR = 668.5907;
-const EARTH_DAYS_PER_MARS_YEAR = 686.9711;
 
-// Mars Sol Date (MSD) epoch: December 29, 1873 12:09 UTC
-// This corresponds to JD 2405522.0 in Terrestrial Time
-const MSD_EPOCH_JD = 2405522.0;
-
-// Alternative epoch for MSD calculation (used in NASA's formula)
+// Mars Sol Date (MSD) 0 is December 29, 1873 12:09 UTC, JD 2405522.0 in
+// Terrestrial Time. These are the constants of NASA's formula.
 const MSD_JULIAN_OFFSET = 2451549.5;
 const MSD_BASE_OFFSET = 44796.0;
 const MSD_CORRECTION = 0.0009626;
@@ -80,8 +81,8 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     this.locale = locale;
     this.intlCalendar = "gregory"; // No Intl support for Mars calendar yet
     this.firstMonthNameEnglish = "Sagittarius";
-    this.monthNamesLocalized = MONTH_NAMES_LATIN;
-    this.solsPerMonth = SOLS_PER_MONTH;
+    this.monthNamesLocalized = [...MONTH_NAMES_LATIN];
+    this.solsPerMonth = [...SOLS_PER_MONTH];
   }
 
   /**
@@ -137,6 +138,10 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     return (year % 2 === 1) || (year % 10 === 0);
   }
 
+  monthsInYear() {
+    return SOLS_PER_MONTH.length;
+  }
+
   /**
    * Get the number of sols in a Mars year
    *
@@ -147,6 +152,19 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     return this.isLeapYear(year) ? 669 : 668;
   }
 
+  /** Number of sols between the epoch and the start of a Mars year. */
+  solsBefore(year) {
+    if (year <= 0) return 668 * year; // no leap years before the epoch
+    const multiplesOf = (n) => Math.ceil(year / n); // in 0 … year - 1
+    return (
+      668 * year +
+      Math.floor(year / 2) + // odd years
+      multiplesOf(10) -
+      multiplesOf(100) +
+      multiplesOf(500)
+    );
+  }
+
   /**
    * Get the number of sols in a specific month
    *
@@ -155,6 +173,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of sols in the month
    */
   daysInMonth(year, month) {
+    checkMonth(year, month, this.monthsInYear(year));
     // Vrishika (month 23, index 23) has 28 sols in leap years
     if (month === 23 && this.isLeapYear(year)) {
       return 28;
@@ -169,29 +188,14 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {object} {year, month, day} - 0-based month
    */
   msdToDarian(msd) {
-    // Handle negative MSD (before epoch)
-    if (msd < 0) {
-      return { year: -1, month: 0, day: 1 };
-    }
+    if (!(Math.abs(msd) <= 2e8)) throw new RangeError(`Invalid Mars Sol Date: ${msd}`);
 
-    // Calculate the year
-    let year = 0;
-    let remainingSols = Math.floor(msd);
-
-    // Estimate the year (approximate)
-    year = Math.floor(remainingSols / 668.5907);
-
-    // Count exact sols from year 0 to estimated year
-    let solsInPreviousYears = 0;
-    for (let y = 0; y < year; y++) {
-      solsInPreviousYears += this.solsInYear(y);
-    }
-
-    // Adjust if we overshot
-    while (solsInPreviousYears > remainingSols) {
-      year--;
-      solsInPreviousYears -= this.solsInYear(year);
-    }
+    // Estimate the year from its mean length, then correct the estimate
+    const remainingSols = Math.floor(msd);
+    let year = Math.floor(remainingSols / (msd < 0 ? 668 : 668.592));
+    while (this.solsBefore(year) > remainingSols) year -= 1;
+    while (this.solsBefore(year + 1) <= remainingSols) year += 1;
+    const solsInPreviousYears = this.solsBefore(year);
 
     // Calculate remaining sols in current year
     const solsInCurrentYear = remainingSols - solsInPreviousYears;
@@ -227,12 +231,9 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {number} Mars Sol Date
    */
   darianToMSD(year, month, day) {
-    let msd = 0;
-
-    // Add sols from all previous years
-    for (let y = 0; y < year; y++) {
-      msd += this.solsInYear(y);
-    }
+    checkMonth(year, month, this.monthsInYear(year));
+    checkDate(year, month, day);
+    let msd = this.solsBefore(year);
 
     // Add sols from previous months in current year
     for (let m = 0; m < month; m++) {
@@ -252,7 +253,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {object} {year, month, day} - Mars calendar date
    */
   convertFromGregorian(date) {
-    date = this.validateDate(date);
+    date = checkValid(this.validateDate(date));
 
     // Convert to Julian Day
     const julianDay = CalendarUtils.gregorian_to_jd(
@@ -307,11 +308,11 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     // Convert Julian Day to Gregorian
     const gregorianArray = CalendarUtils.jd_to_gregorian(julianDay);
 
-    return {
+    return checkGregorian({
       year: gregorianArray[0],
       month: gregorianArray[1] - 1, // Convert to 0-based
       day: gregorianArray[2]
-    };
+    });
   }
 
   /**
@@ -338,7 +339,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {Array<string>} Array of month names
    */
   monthNames() {
-    return MONTH_NAMES_LATIN;
+    return [...MONTH_NAMES_LATIN];
   }
 
   /**

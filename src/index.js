@@ -5,532 +5,723 @@
  * @description see README.md file included in the project
  *
  * This plugin allows Day.js to work with different calendar systems.
+ *
+ * `toCalendarSystem()` returns an object of its own prototype, which inherits
+ * from the Day.js prototype and overrides what depends on the calendar. The
+ * Day.js prototype, its locales and every other Day.js object stay as they are,
+ * and there is no default calendar that one caller could set for another.
  */
 import GregoryCalendarSystem from "./calendarSystems/GregoryCalendarSystem";
-import { parseDate } from "./calendarUtils/guards";
+import { checkYear, parseDate } from "./calendarUtils/guards";
 
-// The built-in calendar systems
-const calendarSystems = {};
+const GREGORY = "gregory";
 
-// Extend Day.js with the Calendar Systems Plugin
+const START_OF_DAY = [0, 0, 0, 0];
+const END_OF_DAY = [23, 59, 59, 999];
+
+/**
+ * Moves a local `Date` to another date and time. The date is set at noon, because
+ * a time near midnight may not exist there (clocks go forward), and JavaScript
+ * would silently take the next day.
+ */
+const setLocal = (date, [year, month, day], time) => {
+  date.setHours(12);
+  date.setFullYear(year, month, day);
+  date.setHours(...time);
+  return date;
+};
+
+const MS_PER_MINUTE = 60000;
+const MS_PER_DAY = 86400000;
+const UNIT_LENGTHS = {
+  hour: 3600000,
+  minute: MS_PER_MINUTE,
+  second: 1000,
+  millisecond: 1,
+};
+
+const zoneFormatters = {};
+
+/**
+ * Milliseconds that a time zone is ahead of UTC at an instant. They are exact for
+ * the local mean times of before the 20th century too, which have seconds.
+ */
+const offsetAt = (timeZone, instant) => {
+  if (!zoneFormatters[timeZone]) {
+    zoneFormatters[timeZone] = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+  }
+  // No zone had an offset before 1850 other than its local mean time of 1850, and
+  // `Date.parse()` would read the year 50 as 1950.
+  const second = Math.max(Math.floor(instant / 1000) * 1000, -3786825600000);
+  return Date.parse(`${zoneFormatters[timeZone].format(second)} UTC`) - second;
+};
+
+/**
+ * The instant at which a clock in the zone shows a time, given as `Date.UTC()` of
+ * its fields. Like `Date`, it takes the first of two, and moves a time that the
+ * clock skips forward; the end of a day moves back, to stay on the day.
+ */
+const instantOf = (timeZone, wallClock, isEnd) => {
+  const first = wallClock - offsetAt(timeZone, wallClock - MS_PER_DAY);
+  const after = offsetAt(timeZone, first);
+  const second = wallClock - after;
+  return isEnd || offsetAt(timeZone, second) === after ? second : first;
+};
+
+/** `Date.UTC()` of the local fields of a `Date`. */
+const toWallClock = (date) =>
+  new Date(0).setUTCFullYear(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  ) +
+  ((date.getHours() * 60 + date.getMinutes()) * 60 + date.getSeconds()) * 1000 +
+  date.getMilliseconds();
+
+/** The local `Date` that shows a time, or a later one if the clock skips it. */
+const fromWallClock = (wallClock) => {
+  const utc = new Date(wallClock);
+  return setLocal(
+    new Date(0),
+    [utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate()],
+    [
+      utc.getUTCHours(),
+      utc.getUTCMinutes(),
+      utc.getUTCSeconds(),
+      utc.getUTCMilliseconds(),
+    ],
+  );
+};
+
+/** Offset of the process, in minutes behind UTC, as Day.js rounds it. */
+const processOffsetAt = (instant) =>
+  Math.round(new Date(instant).getTimezoneOffset() / 15) * 15;
+
+/**
+ * The instant from which Day.js made an object in a named zone, if it was not moved
+ * over a clock change since.
+ *
+ * Its `valueOf()` is wrong near clock changes of the zone in which the process
+ * runs, and for offsets with seconds: Day.js keeps the time of the zone in a
+ * local `Date`, next to an offset.
+ *
+ * `hasExactOffsets`: since Day.js 1.11.22, the offset is that of the zone. Before,
+ * it is in whole minutes, and off by the clock change of the process.
+ */
+const sourceOf = ({ $d, $ms, $offset, $x }, hasExactOffsets) => {
+  const { $timezone, $localOffset } = $x;
+  /** Whether Day.js gives the offset of this object to an instant. */
+  const isSource = (instant, localDate, isExact = hasExactOffsets) => {
+    const offset = isExact
+      ? offsetAt($timezone, instant) / MS_PER_MINUTE
+      : -processOffsetAt(instant) -
+        Math.round((instant - (localDate - $ms)) / MS_PER_MINUTE);
+    // Day.js takes offsets up to 16 for hours, and older versions round them.
+    const isHours = Math.abs(offset) <= 16;
+    const isRounded = isExact && !hasExactOffsets;
+    const difference = offset * (isHours ? 60 : 1) - ($offset ?? 0);
+    return Math.abs(difference) <= (isRounded ? (isHours ? 29 : 8) : 1);
+  };
+  if ($offset === undefined) {
+    // In UTC mode, for an offset of 0.
+    const wallClock = +$d + offsetAt($timezone, +$d);
+    return isSource(+$d, fromWallClock(wallClock)) ? +$d : undefined;
+  }
+  if ($localOffset !== undefined) {
+    // Made by `dayjs.tz(text, zone)`.
+    const instant = $d - ($offset + $localOffset) * MS_PER_MINUTE;
+    if (
+      processOffsetAt(instant) === $localOffset &&
+      isSource(instant, $d, true)
+    ) {
+      return instant;
+    }
+  }
+  const sourceAt = (wallClock, isExact) =>
+    [-MS_PER_DAY, MS_PER_DAY]
+      .map((day) => wallClock - offsetAt($timezone, wallClock + day))
+      .find(
+        (instant) =>
+          instant + offsetAt($timezone, instant) === wallClock &&
+          isSource(instant, $d, isExact),
+      );
+  const shown = toWallClock($d);
+  // If the process skips a time, its `Date` shows a later one.
+  const before = new Date($d - MS_PER_DAY);
+  const skipped = +$d + toWallClock(before) - before;
+  return (
+    sourceAt(shown) ??
+    (skipped !== shown && +fromWallClock(skipped) === +$d
+      ? sourceAt(skipped)
+      : undefined) ??
+    // Moved over a clock change of the process only.
+    sourceAt(shown, true)
+  );
+};
+
+// Methods of Day.js and its plugins that work on the instant, not on calendar
+// fields. They run on the Gregorian equivalent and the calendar is put back.
+const INSTANT_METHODS = [
+  "utc",
+  "local",
+  "tz",
+  "utcOffset",
+  "from",
+  "to",
+  "fromNow",
+  "toNow",
+];
+
 export default (options, dayjsClass, dayjsFactory) => {
-  let defaultCalendarSystem = "gregory";
+  const proto = dayjsClass.prototype;
+  const Utils = proto.$utils();
+  const calendarSystems = {};
+  const calendarProto = Object.create(proto);
 
-  const Utils = dayjsClass.prototype.$utils();
-
-  const wrapper = function (date, instance) {
-    // Get all the properties and their values from the instance:
-    let properties = {};
-    if (instance) {
-      properties = Object.keys(instance).reduce((props, key) => {
-        if (key === "$L" || key === "locale") {
-          props["locale"] = instance[key];
-        } else if (key === "$u" || key === "utc") {
-          props["utc"] = instance[key];
-        } else if (key === "$offset") {
-          // nothing here as it causes issues with the UTC and Timezone plugins
-          props["$offset"] = instance[key];
-        } else if (key === "$x") {
-          props["x"] = instance[key];
-        } else if (key === "$d") {
-          // nothing here as it causes issues with the UTC and Timezone plugins
-        } else if (instance[key] !== instance) {
-          //props[key] = instance[key];
-        }
-        return props;
-      }, {});
-    }
-
-    // Create a new instance of the class with the given date:
-    const newInstance = dayjsFactory(date, properties);
-    // Add the $x property (used for timezone) to the new instance:
-    // if ("$x" in instance) {
-    //   newInstance.$x = instance.$x;
-    // }
-    if (instance && "$C" in instance && instance.$C !== "gregory") {
-      // If the calendar system is set, convert the date to the specified calendar system
-      const convertedNewInstance = newInstance.toCalendarSystem(instance.$C);
-      return convertedNewInstance;
-    }
-    return newInstance;
-  };
-
-  // Register a new calendar system
-  dayjsFactory.registerCalendarSystem = (name, calendarSystem) => {
-    if (calendarSystem.constructor.typeName !== "CalendarSystemBase") {
-      throw new Error("Calendar system must extend CalendarSystemBase");
-    }
-
-    calendarSystems[name] = calendarSystem;
-
-    if (typeof calendarSystem.daysInMonth === "function") {
-      const originalDaysInMonth = dayjsClass.prototype.daysInMonth;
-      dayjsClass.prototype.daysInMonth = function () {
-        if (this.$C && this.$C !== "gregory") {
-          // Get the correct calendar system from the registry using this.$C
-          const currentCalendarSystem = calendarSystems[this.$C];
-          if (currentCalendarSystem && typeof currentCalendarSystem.daysInMonth === "function") {
-            return currentCalendarSystem.daysInMonth(this.$y, this.$M);
-          }
-        }
-        return originalDaysInMonth.call(this);
-      };
-    }
-
-    if (typeof calendarSystem.startOf === "function") {
-      const originalStartOf = dayjsClass.prototype.startOf;
-      dayjsClass.prototype.startOf = function (units) {
-        if (this.$C && this.$C !== "gregory") {
-          const currentCalendarSystem = calendarSystems[this.$C];
-          if (currentCalendarSystem && typeof currentCalendarSystem.startOf === "function") {
-            return currentCalendarSystem.startOf(this.$y, this.$M, this.$D, units);
-          }
-        }
-        return originalStartOf.call(this, units);
-      };
-    }
-
-    if (typeof calendarSystem.endOf === "function") {
-      const originalEndOf = dayjsClass.prototype.endOf;
-      dayjsClass.prototype.endOf = function (units) {
-        if (this.$C && this.$C !== "gregory") {
-          const currentCalendarSystem = calendarSystems[this.$C];
-          if (currentCalendarSystem && typeof currentCalendarSystem.endOf === "function") {
-            return currentCalendarSystem.endOf(this.$y, this.$M, this.$D, units);
-          }
-        }
-        return originalEndOf.call(this, units);
-      };
-    }
-
-    if (typeof calendarSystem.isLeapYear === "function") {
-      const originalIsLeapYear = dayjsClass.prototype.isLeapYear;
-      dayjsClass.prototype.isLeapYear = function () {
-        if (this.$C && this.$C !== "gregory") {
-          const currentCalendarSystem = calendarSystems[this.$C];
-          if (currentCalendarSystem && typeof currentCalendarSystem.isLeapYear === "function") {
-            return currentCalendarSystem.isLeapYear(this.$y);
-          }
-        }
-        return originalIsLeapYear.call(this);
-      };
-    }
-  };
-
-  // Get a calendar system from the registry:
-  dayjsFactory.getRegisteredCalendarSystem = (name) => {
+  const getCalendarSystem = (name) => {
     if (!calendarSystems[name]) {
       throw new Error(`Calendar system '${name}' is not registered.`);
     }
     return calendarSystems[name];
   };
 
-  const oldInit = dayjsClass.prototype.init;
-  dayjsClass.prototype.init = function (options) {
-    oldInit.bind(this)(options);
-    if (this.$C && this.$C !== "gregory") {
-      this.toCalendarSystem(this.$C);
-    }
-  };
-  // Override the default clone method to also clone the calendar system
-  dayjsClass.prototype.clone = function () {
-    return wrapper(this.$d, this);
+  const isNative = (value) =>
+    dayjsFactory.isDayjs(value) &&
+    Object.getPrototypeOf(value) === calendarProto;
+
+  /** A copy of a plain Day.js object that shows the same time. */
+  const copy = (plain) => {
+    // `startOf()` of older versions, in a zone at UTC, returns an object in UTC mode
+    // that shows the local time of its `Date`. Its clones show another time.
+    const { $d, $u, $offset, $H, $m } = plain;
+    const isLocal =
+      $u && $offset === 0 && $H === $d.getHours() && $m === $d.getMinutes();
+    return Utils.w($d, isLocal ? { ...plain, $u: false } : plain);
   };
 
-  // For methods of Day.js objects, which give an invalid object instead of throwing.
-  const toGregorian = (name, ...fields) => {
+  /** The same time, zone and locale as a plain Day.js object. */
+  const toPlain = (value) => {
+    if (!isNative(value)) return value;
+    const plain = Utils.w(value.$d, value);
+    const { $instant } = value;
+    if ($instant !== undefined) {
+      // A local `Date` cannot show every time of another zone, see `readZone()`.
+      const { $G_y, $G_M, $G_D, $W, $H, $m, $s, $ms } = value;
+      Object.assign(plain, {
+        $y: $G_y,
+        $M: $G_M,
+        $D: $G_D,
+        $W,
+        $H,
+        $m,
+        $s,
+        $ms,
+      });
+      Object.defineProperties(plain, {
+        $instant: { value: $instant },
+        valueOf: { value: () => $instant },
+      });
+    }
+    return plain;
+  };
+
+  let hasExactOffsets;
+  /** Whether this version of Day.js keeps the 44.5 minutes of Monrovia in 1970. */
+  const keepsExactOffsets = () => {
+    hasExactOffsets ??= dayjsFactory(0).tz("Africa/Monrovia").$offset % 1 !== 0;
+    return hasExactOffsets;
+  };
+
+  /**
+   * Sets the time of an instance in a named zone from `$instant`, and returns it as
+   * `Date.UTC()` of its fields.
+   */
+  const readZone = (instance) => {
+    const { $instant: instant, $x } = instance;
+    const offset = offsetAt($x.$timezone, instant);
+    const date = new Date(instant + offset);
+    instance.$y = date.getUTCFullYear();
+    instance.$M = date.getUTCMonth();
+    instance.$D = date.getUTCDate();
+    instance.$W = date.getUTCDay();
+    instance.$H = date.getUTCHours();
+    instance.$m = date.getUTCMinutes();
+    instance.$s = date.getUTCSeconds();
+    instance.$ms = date.getUTCMilliseconds();
+    // What Day.js needs to show the same time.
+    instance.$u = !offset;
+    instance.$offset = offset ? Math.round(offset / MS_PER_MINUTE) : undefined;
+    instance.$d = offset ? fromWallClock(+date) : date;
+    instance.$x = { ...$x, $localOffset: undefined };
+    if (offset) {
+      const localOffset =
+        (instance.$d - instant) / MS_PER_MINUTE - instance.$offset;
+      if (localOffset !== instance.$d.getTimezoneOffset()) {
+        instance.$x.$localOffset = localOffset;
+      }
+    }
+    return +date;
+  };
+
+  /** Replaces the Gregorian fields that Day.js read from `$d` by native ones. */
+  const readNativeFields = (instance) => {
+    let localDate = instance.$d;
+    if (Number.isNaN(localDate.getTime())) return;
+    const hasInstant = instance.$instant !== undefined;
+    if (hasInstant || instance.$u) {
+      // Calendar systems read local fields.
+      localDate = fromWallClock(hasInstant ? readZone(instance) : +localDate);
+      const { $y, $M, $D } = instance;
+      // The time can be missing in the zone of the process. The date matters more.
+      if (localDate.getDate() !== $D) localDate.setFullYear($y, $M, $D);
+    }
+    instance.$G_y = instance.$y;
+    instance.$G_M = instance.$M;
+    instance.$G_D = instance.$D;
+    const native = getCalendarSystem(instance.$C).convertFromGregorian(
+      localDate,
+    );
+    instance.$y = native.year;
+    instance.$M = native.month;
+    instance.$D = native.day;
+  };
+
+  /**
+   * A plain Day.js object in a calendar. It shows the time that Day.js shows, and
+   * has its `valueOf()`. In a named zone, `instant` replaces both.
+   */
+  const toNative = (plain, calendar, instant) => {
+    const instance = Object.assign(Object.create(calendarProto), plain);
+    instance.$C = calendar;
+    instance.$instant = instant;
+    readNativeFields(instance);
+    return instance;
+  };
+
+  /**
+   * Runs a calculation that changes a date. Like Day.js, it gives an invalid object
+   * for a date that does not exist, and it does not throw.
+   */
+  const change = (instance, calculate) => {
     try {
-      return calendarSystems[name].convertToGregorian(...fields);
+      if (instance.isValid()) return calculate(settle(instance));
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      return { year: NaN, month: NaN, day: NaN };
     }
+    return toNative(Utils.w(new Date(NaN), instance), instance.$C);
   };
 
-  // Override the default startOf method to convert the date to the specified calendar system
-  dayjsClass.prototype.startOf = function (units, startOf) {
-    // startOf -> endOf
-    const isStartOf = !Utils.u(startOf) ? startOf : true;
-    const unit = Utils.p(units);
-    // /!\ NB: This function expects a 1-indexed month, whereas the internal date representation is 0-indexed
-    const instanceFactory = (d, m, y = this.$y) => {
-      // if calendar system is not gregorian, convert the date to gregorian
-      if ("$C" in this && this.$C !== "gregory") {
-        // *.convertToGregorian expects and returns a 0-indexed month
-        let convertedDate;
-        try {
-          convertedDate = toGregorian(this.$C, y, m, d);
-          y = convertedDate.year;
-          m = convertedDate.month;
-          d = convertedDate.day;
-        } catch (e) {
-          console.log("Error calling convertToGregorian", e);
-        }
-      }
-
-      const ins = wrapper(
-        this.$u ? Date.UTC(y, m, d) : new Date(y, m, d),
-        this
-      );
-      return isStartOf ? ins : ins.endOf("day");
-    };
-
-    const instanceFactorySet = (method, slice) => {
-      const argumentStart = [0, 0, 0, 0];
-      const argumentEnd = [23, 59, 59, 999];
-      const ins = wrapper(
-        this.toDate()[method].apply(
-          // eslint-disable-line prefer-spread
-          this.$C && this.$C !== "gregory" ? this.$d : this.toDate("s"),
-          (isStartOf ? argumentStart : argumentEnd).slice(slice)
-        ),
-        this
-      );
-      return ins;
-    };
-    const { $W, $M, $D } = this;
-    const utcPad = `set${this.$u ? "UTC" : ""}`;
-    var monthsInYear = 12;
-    if (this.$C == "hebrew") {
-      if (this.isLeapYear()) {
-        monthsInYear = 13;
-      } else {
-        monthsInYear = 12;
-      }
-    }
-    if (this.$C == "ethiopic"){
-      monthsInYear = 13;
-    }
-    switch (unit) {
-      case "year":
-        return isStartOf
-          ? instanceFactory(1, 0)
-          : instanceFactory(
-              0,
-              0,
-              //this.$y + parseInt((this.$M + 1) / monthsInYear, 10)
-              this.$y + 1
-            );
-      case "month":
-        return isStartOf
-          ? instanceFactory(1, this.$M)
-          : instanceFactory(
-              0,
-              (this.$M + 1) % monthsInYear,
-              this.$y + parseInt((this.$M + 1) / monthsInYear, 10)
-            );
-      case "week": {
-        const weekStart = this.$locale().weekStart || 0;
-        const gap = ($W < weekStart ? $W + 7 : $W) - weekStart;
-        return instanceFactory(isStartOf ? $D - gap : $D + (6 - gap), $M);
-      }
-      case "day":
-      case "date":
-        return instanceFactorySet(`${utcPad}Hours`, 0);
-      case "hour":
-        return instanceFactorySet(`${utcPad}Minutes`, 1);
-      case "minute":
-        return instanceFactorySet(`${utcPad}Seconds`, 2);
-      case "second":
-        return instanceFactorySet(`${utcPad}Milliseconds`, 3);
-      default:
-        return this.clone();
-    }
+  /** `instance` moved to another instant, for an instance in a named zone. */
+  const atInstant = (instance, instant) => {
+    const date = new Date(instant);
+    return toNative(Utils.w(date, instance), instance.$C, +date);
   };
 
-  const old$Set = dayjsClass.prototype.$set;
-  // Override the default $set method to convert the date to the specified calendar system
-  dayjsClass.prototype.$set = function (units, int) {
-    const isGregory = !("$C" in this) || this.$C === "gregory";
+  /**
+   * `instance` as a start for arithmetic. In a named zone, Day.js can show or report
+   * a wrong time, so this takes the instant from which Day.js made the object.
+   *
+   * Without such an instant, the object went through arithmetic of Day.js, which
+   * keeps the offset when clocks change. Then the time that it shows counts, and its
+   * `valueOf()` for hours and shorter units.
+   */
+  const settle = (instance) => {
+    if (!instance.$x.$timezone || instance.$instant !== undefined) {
+      return instance;
+    }
+    const source = sourceOf(instance, keepsExactOffsets());
+    return source === undefined ? instance : atInstant(instance, source);
+  };
 
-    if (isGregory) return old$Set.call(this, units, int);
+  /**
+   * `instance` moved to another time of the clock in its zone, close to its own. If
+   * the clock shows that time twice, its offset stays the same.
+   */
+  const atWallClock = (instance, wallClock, isEnd) => {
+    const zone = instance.$x.$timezone;
+    const offset = offsetAt(zone, +instance);
+    const instant = wallClock - offset;
+    return atInstant(
+      instance,
+      offsetAt(zone, instant) === offset
+        ? instant
+        : instantOf(zone, wallClock, isEnd),
+    );
+  };
 
-    const { $d, $u, $C, $y, $M, $D, $H, $m, $s, $ms } = this;
-    const utcPrefix = $u ? "UTC" : "";
-    const setFn = (fn, value) => $d[`set${utcPrefix}${fn}`](value);
+  /** `Date.UTC()` of the Gregorian fields of `instance`. */
+  const wallClockOf = ({ $d, $u, $x, $instant }) => {
+    if ($instant !== undefined)
+      return $instant + offsetAt($x.$timezone, $instant);
+    return $u ? +$d : toWallClock($d);
+  };
 
-    const instanceFactory = (
-      d,
-      M,
-      y = $y,
-      h = $H,
-      m = $m,
-      s = $s,
-      ms = $ms
-    ) => {
-      const { year, month, day } = toGregorian(
-        $C,
-        y,
-        M,
-        d,
-        h,
-        m,
-        s,
-        ms
-      );
-
-      setFn("FullYear", year);
-      setFn("Month", month);
-      setFn("Date", day);
-      setFn("Hours", h);
-      setFn("Minutes", m);
-      setFn("Seconds", s);
-      setFn("Milliseconds", ms);
-
-      return this;
-    };
-
-    // Like `Date`, accept "3" and 3.7 for 3. The conversions do not.
-    const whole = Math.trunc(int);
-    const unitSetters = {
-      date: () => instanceFactory(whole, $M),
-      day: () => instanceFactory(whole, $M),
-      month: () => instanceFactory($D, whole),
-      year: () => instanceFactory($D, $M, whole),
-      hour: () => instanceFactory($D, $M, $y, int),
-      minute: () => instanceFactory($D, $M, $y, $H, int),
-      second: () => instanceFactory($D, $M, $y, $H, $m, int),
-      millisecond: () => instanceFactory($D, $M, $y, $H, $m, $s, int),
-    };
-
-    if (units in unitSetters) {
-      unitSetters[units]();
+  /** `instance` moved to another Gregorian date and wall-clock time, in its zone. */
+  const atGregorian = (
+    instance,
+    { year, month, day },
+    time = [instance.$H, instance.$m, instance.$s, instance.$ms],
+  ) => {
+    const zone = instance.$x.$timezone;
+    const isEnd = time === END_OF_DAY;
+    const date = new Date(zone ? 0 : instance.$d);
+    if (zone || instance.$u) {
+      date.setUTCFullYear(year, month, day);
+      date.setUTCHours(...time);
     } else {
-      return old$Set.call(this, units, int);
-    }
-
-    this.init();
-
-    return $C !== "gregory" ? this.toCalendarSystem($C) : this;
-  };
-
-  // Override the default add method to convert the date to the specified calendar system
-  const oldAdd = dayjsClass.prototype.add;
-  dayjsClass.prototype.add = function (number, units) {
-    number = Number(number); // eslint-disable-line no-param-reassign
-    const unit = Utils.p(units);
-
-    if (("$C" in this && this.$C === "gregory") || !("$C" in this)) {
-      return oldAdd.bind(this)(number, units);
-    }
-    const instanceFactorySet = (n) => {
-      const convertedDate = toGregorian(
-        this.$C,
-        this.$y,
-        this.$M,
-        this.$D,
-        this.$H,
-        this.$m,
-        this.$s,
-        this.$ms
-      );
-      const d = dayjsFactory(
-        convertedDate.year +
-          "-" +
-          (convertedDate.month + 1) +
-          "-" +
-          convertedDate.day
-      );
-      return wrapper(d.date(d.date() + Math.round(n * number)), this);
-    };
-    var monthsInYear = 12;
-    if (this.$C == "hebrew") {
-      if (this.isLeapYear()) {
-        monthsInYear = 13;
-      } else {
-        monthsInYear = 12;
+      setLocal(date, [year, month, day], time);
+      // If the clock skips 23:59, the day ends just before the next one starts.
+      if (isEnd && date.getHours() < 23) {
+        date.setTime(date.setHours(0, 0, 0, 0) - 1);
       }
     }
-    if (this.$C == "ethiopic"){
-      monthsInYear = 13;
-    }
-    if (unit === "month") {
-      const n = this.$M + number;
-      const y =
-        n < 0 ? -Math.ceil(-n / monthsInYear) : parseInt(n / monthsInYear, 10);
-      const d = this.$D;
-      const x = this.set("day", 1)
-        .add(y, "year")
-        .set("month", n - y * monthsInYear);
-      return x.set("day", Math.min(x.daysInMonth(), d));
-      //return this.set("month", this.$M + number);
-    }
-    if (unit === "year") {
-      return this.set("year", this.$y + number);
-    }
-    if (unit === "day") {
-      return instanceFactorySet(1);
-    }
-    if (unit === "week") {
-      return instanceFactorySet(7);
-    }
-    const step =
-      {
-        ["minute"]: 60 * 1e3,
-        ["hour"]: 60 * 60 * 1e3,
-        ["second"]: 1e3,
-      }[unit] || 1; // ms
-
-    const nextTimeStamp = this.$d.getTime() + number * step;
-    return wrapper(nextTimeStamp, this);
+    return zone
+      ? atInstant(instance, instantOf(zone, +date, isEnd))
+      : toNative(Utils.w(date, instance), instance.$C);
   };
 
-  const oldDate = dayjsClass.prototype.date;
-  dayjsClass.prototype.date = function (input) {
-    if ("$C" in this && this.$C !== "gregory") {
-      return this.$g(input, "$D", "day");
-    } else {
-      return oldDate.bind(this)(input);
-    }
-  };
-
-  dayjsFactory.toCalendarSystem = function (calendar) {
-    if (!calendarSystems[calendar]) {
-      throw new Error(`Calendar system '${calendar}' is not registered.`);
-    }
-    dayjsFactory.$C = calendar;
-    return dayjsFactory;
-  };
-
-  // Convert a Day.js instance to a specific calendar system
-  dayjsClass.prototype.toCalendarSystem = function (
-    calendar = defaultCalendarSystem
-  ) {
-    if (!calendarSystems[calendar]) {
-      throw new Error(`Calendar system '${calendar}' is not registered.`);
-    }
-    // Clone the current instance
-    const newInstance = this.clone();
-    // If the instance is not already in the required calendar system, initialize it
-    // You would also convert the date to the specified calendar here.
-    if (newInstance.$C !== calendar) {
-      // if target calendar is gregorian, convert to gregorian, otherwise convert to calendar
-      if (calendar === "gregory") {
-        const convertedDate = toGregorian(
-          newInstance.$C || "gregory",
-          newInstance.$y,
-          newInstance.$M,
-          newInstance.$D,
-          newInstance.$H,
-          newInstance.$m,
-          newInstance.$s,
-          newInstance.$ms
-        );
-        newInstance.$G_y = convertedDate.year;
-        newInstance.$G_M = convertedDate.month;
-        newInstance.$G_D = convertedDate.day;
-        newInstance.$C_y = convertedDate.year;
-        newInstance.$C_M = convertedDate.month;
-        newInstance.$C_D = convertedDate.day;
-        newInstance.$y = convertedDate.year;
-        newInstance.$M = convertedDate.month;
-        newInstance.$D = convertedDate.day;
-      } else {
-        const convertedDate = calendarSystems[calendar].convertFromGregorian(
-          this.toDate()
-        );
-        newInstance.$G_y = newInstance.get("year");
-        newInstance.$G_M = newInstance.get("month");
-        newInstance.$G_D = newInstance.get("date");
-        newInstance.$C_y = convertedDate.year;
-        newInstance.$C_M = convertedDate.month;
-        newInstance.$C_D = convertedDate.day;
-        newInstance.$y = convertedDate.year;
-        newInstance.$M = convertedDate.month;
-        newInstance.$D = convertedDate.day;
-      }
-
-      // Store the target calendar system in $C
-      newInstance.$C = calendar;
-    }
-
-    // Store the calendar-specific locale override on the instance itself.
-    // IMPORTANT: We intentionally do NOT call dayjsFactory.updateLocale() here.
-    // Mutating the global locale would cause all dayjs instances to use this
-    // calendar's month names, breaking the expected behavior where only this
-    // specific instance should be affected. See GitHub issue #18.
-    newInstance.$calendarLocale = calendarSystems[calendar].localeOverride(
-      newInstance.$L
+  const atNative = (instance, year, month, day, time) =>
+    atGregorian(
+      instance,
+      getCalendarSystem(instance.$C).convertToGregorian(
+        year,
+        month,
+        day,
+        instance.$H,
+        instance.$m,
+        instance.$s,
+        instance.$ms,
+      ),
+      time,
     );
 
-    return newInstance;
+  const addDays = (instance, days, time) =>
+    atGregorian(
+      instance,
+      {
+        year: instance.$G_y,
+        month: instance.$G_M,
+        day: instance.$G_D + days,
+      },
+      time,
+    );
+
+  /** Same day in another month, or the last day of a shorter month. */
+  const inMonth = (instance, year, month) => {
+    const length = getCalendarSystem(instance.$C).daysInMonth(year, month);
+    return atNative(instance, year, month, Math.min(instance.$D, length));
   };
 
-  // Override $locale() to return instance-specific calendar locale when available.
-  // This ensures format() uses the correct month names for the calendar system
-  // without mutating the global locale. See GitHub issue #18.
-  const old$locale = dayjsClass.prototype.$locale;
-  dayjsClass.prototype.$locale = function () {
-    const baseLocale = old$locale.call(this);
-    // If this instance has calendar-specific locale overrides, merge them
-    if (this.$calendarLocale) {
+  /** Sets the minute, second or millisecond, `number` units away from now. */
+  const moveClock = (instance, number, unit) => {
+    const distance = number * UNIT_LENGTHS[unit];
+    if (instance.$x.$timezone) {
+      return atWallClock(instance, wallClockOf(instance) + distance);
+    }
+    const result = instance.add(number, unit);
+    // If the clock changed in between, by 30 minutes for example, `Date` knows.
+    const wallClock = wallClockOf(instance) + distance;
+    return wallClockOf(result) === wallClock
+      ? result
+      : toNative(Utils.w(fromWallClock(wallClock), instance), instance.$C);
+  };
+
+  /** Position of a month in its year. They differ when month 0 is not the first. */
+  const positionOf = (system, year, month) => {
+    const months = system.monthsInYear(year);
+    return (month - system.firstMonth + months) % months;
+  };
+  const monthAt = (system, year, position) =>
+    (position + system.firstMonth) % system.monthsInYear(year);
+
+  const addMonths = (instance, number) => {
+    const system = getCalendarSystem(instance.$C);
+    const { year, position } = system.normalizeMonth(
+      instance.$y,
+      positionOf(system, instance.$y, instance.$M) + Math.trunc(number),
+    );
+    return inMonth(instance, year, monthAt(system, year, position));
+  };
+
+  const inYear = (instance, year) => {
+    checkYear(year);
+    const lastMonth = getCalendarSystem(instance.$C).monthsInYear(year) - 1;
+    return inMonth(instance, year, Math.min(instance.$M, lastMonth));
+  };
+
+  /** Like the `monthDiff` of Day.js, for years of any number of months. */
+  const diffInUnit = (from, to, unit) => {
+    if (from.$D < to.$D) return -diffInUnit(to, from, unit);
+    let whole = to.$y - from.$y;
+    if (unit === "month") {
+      const system = getCalendarSystem(from.$C);
+      whole =
+        system.monthsBefore(to.$y) +
+        positionOf(system, to.$y, to.$M) -
+        system.monthsBefore(from.$y) -
+        positionOf(system, from.$y, from.$M);
+    }
+    const anchor = from.add(whole, unit);
+    const step = to - anchor < 0 ? -1 : 1;
+    const next = from.add(whole + step, unit);
+    return -(whole + (to - anchor) / Math.abs(next - anchor)) || 0;
+  };
+
+  Object.assign(calendarProto, {
+    init() {
+      proto.init.call(this);
+      this.$instant = undefined;
+      readNativeFields(this);
+    },
+
+    clone() {
+      return toNative(Utils.w(this.$d, this), this.$C, this.$instant);
+    },
+
+    valueOf() {
+      return this.$instant ?? proto.valueOf.call(this);
+    },
+
+    $locale() {
       return {
-        ...baseLocale,
-        ...this.$calendarLocale,
+        ...proto.$locale.call(this),
+        ...getCalendarSystem(this.$C).localeOverride(
+          this.$L,
+          this.isValid() ? this.$y : undefined,
+        ),
       };
-    }
-    return baseLocale;
-  };
+    },
 
-  // Handle locale inconsistencies if any:
-  function handleLocale(preset, object, calendarSystem) {
-    const buggyLocales = [
-      "ar",
-      "ar-dz",
-      "ar-iq",
-      "ar-kw",
-      "ar-ly",
-      "ar-ma",
-      "ar-sa",
-      "ar-tn",
-      "fa",
-      "he",
-    ];
-    // We patch some locale dictionaries that have wrongly named months:
-    // This is a costly operation, so we only do it for locales that need it.
-    if (typeof preset === "string" && ( buggyLocales.includes(preset) || calendarSystem == "amazigh")) {
-      return dayjsFactory.updateLocale(
-        preset,
-        calendarSystems[calendarSystem].localeOverride(preset)
-      );
-    }
-    return object;
-  }
-  const oldLocale = dayjsClass.prototype.locale;
-  dayjsClass.prototype.locale = function (preset, object) {
-    object = handleLocale(preset, object, this.$C || "gregory");
-    const result = oldLocale.bind(this)(preset, object);
-    // When locale changes on an instance with a calendar system,
-    // regenerate the instance-specific calendar locale for the new locale.
-    // This ensures month names are correct for the new locale.
-    if (this.$C && this.$C !== "gregory" && calendarSystems[this.$C]) {
-      result.$calendarLocale = calendarSystems[this.$C].localeOverride(
-        result.$L
-      );
-    }
-    return result;
-  };
+    locale(preset, object) {
+      if (!preset) return this.$L;
+      const plain = toPlain(this).locale(preset, object);
+      return toNative(plain, this.$C, this.$instant);
+    },
 
-  const oldDayjsFactoryLocale = dayjsFactory.locale;
-  dayjsFactory.locale = function (preset, object, isLocal) {
-    object = handleLocale(preset, object, defaultCalendarSystem);
-    return oldDayjsFactoryLocale.bind(this)(preset, object, isLocal);
-  };
+    daysInMonth() {
+      if (!this.isValid()) return NaN;
+      return getCalendarSystem(this.$C).daysInMonth(this.$y, this.$M);
+    },
 
-  dayjsFactory.toCalendarSystem.setDefault = function (calendar) {
-    defaultCalendarSystem = calendar;
-  };
+    isLeapYear() {
+      return this.isValid() && getCalendarSystem(this.$C).isLeapYear(this.$y);
+    },
 
-  dayjsFactory.updateLocale = function (locale, customConfig) {
-    const localeList = dayjsFactory.Ls;
-    const localeConfig = localeList[locale];
-    if (!localeConfig) return;
-    const customConfigKeys = customConfig ? Object.keys(customConfig) : [];
-    customConfigKeys.forEach((c) => {
-      localeConfig[c] = customConfig[c];
+    startOf(units, startOf) {
+      return change(this, (date) => {
+        const isStart = Utils.u(startOf) || startOf;
+        const time = isStart ? START_OF_DAY : END_OF_DAY;
+        const system = getCalendarSystem(date.$C);
+        const { $y, $M, $W } = date;
+        const unit = Utils.p(units);
+        const edgeOfMonth = (month) =>
+          atNative(
+            date,
+            $y,
+            month,
+            isStart ? 1 : system.daysInMonth($y, month),
+            time,
+          );
+
+        switch (unit) {
+          case "year":
+            return edgeOfMonth(
+              monthAt(system, $y, isStart ? 0 : system.monthsInYear($y) - 1),
+            );
+          case "month":
+            return edgeOfMonth($M);
+          case "week": {
+            const weekStart = date.$locale().weekStart || 0;
+            const gap = ($W - weekStart + 7) % 7;
+            return addDays(date, isStart ? -gap : 6 - gap, time);
+          }
+          case "day":
+          case "date":
+            return addDays(date, 0, time);
+          case "hour":
+          case "minute":
+          case "second": {
+            if (!date.$x.$timezone) {
+              return toNative(toPlain(date).startOf(unit, isStart), date.$C);
+            }
+            const length = UNIT_LENGTHS[unit];
+            const start = Math.floor(wallClockOf(date) / length) * length;
+            return atWallClock(
+              date,
+              isStart ? start : start + length - 1,
+              !isStart,
+            );
+          }
+          default: {
+            // Units of other plugins, which build on the units above.
+            const result = proto.startOf.call(date, units, startOf);
+            return isNative(result) ? result : toNative(result, date.$C);
+          }
+        }
+      });
+    },
+
+    add(number, units) {
+      return change(this, (date) => {
+        const unit = Utils.p(units);
+        switch (unit) {
+          case "month":
+            return addMonths(date, Number(number));
+          case "year":
+            return inYear(date, date.$y + Math.trunc(number));
+          case "day":
+            return addDays(date, Math.round(number));
+          case "week":
+            return addDays(date, Math.round(number * 7));
+          case "hour":
+          case "minute":
+          case "second":
+          case "millisecond":
+            return date.$x.$timezone
+              ? atInstant(date, +date + number * UNIT_LENGTHS[unit])
+              : toNative(toPlain(date).add(number, unit), date.$C);
+          default: {
+            const result = proto.add.call(date, number, units);
+            return isNative(result) ? result : toNative(result, date.$C);
+          }
+        }
+      });
+    },
+
+    $set(units, value) {
+      const unit = Utils.p(units);
+      const number = Math.trunc(value);
+      const result = change(this, (date) => {
+        const { $y, $M, $W } = date;
+        switch (unit) {
+          case "year":
+            return inYear(date, number);
+          case "month": {
+            const months = getCalendarSystem(date.$C).monthsInYear($y);
+            return number >= 0 && number < months
+              ? inMonth(date, $y, number)
+              : addMonths(date, number - $M);
+          }
+          case "date":
+            return atNative(date, $y, $M, number);
+          case "day":
+            return addDays(date, number - $W);
+          case "hour":
+            return addDays(date, 0, [number, date.$m, date.$s, date.$ms]);
+          case "minute":
+            return moveClock(date, number - date.$m, unit);
+          case "second":
+            return moveClock(date, number - date.$s, unit);
+          case "millisecond":
+            return moveClock(date, number - date.$ms, unit);
+          default:
+            return toNative(toPlain(date).set(units, value), date.$C);
+        }
+      });
+      // `$set` changes the object it is called on; `set` clones first.
+      delete this.$u;
+      delete this.$offset;
+      return Object.assign(this, result);
+    },
+
+    diff(input, units, float) {
+      const unit = Utils.p(units);
+      if (unit !== "month" && unit !== "year") {
+        return toPlain(this).diff(toPlain(input), units, float);
+      }
+      const that = toPlain(dayjsFactory(input)).toCalendarSystem(this.$C);
+      if (!this.isValid() || !that.isValid()) return NaN;
+      const [from, to] = [this, that].map((date) => {
+        const start = settle(date);
+        return start.$x.$timezone ? atInstant(start, +start) : start;
+      });
+      const result = diffInUnit(from, to, unit);
+      return float ? result : Utils.a(result);
+    },
+  });
+
+  INSTANT_METHODS.forEach((name) => {
+    Object.defineProperty(calendarProto, name, {
+      // A getter, because the plugin that adds the method may come later.
+      get() {
+        if (!proto[name]) return undefined;
+        return (...args) => {
+          const [value, keepLocalTime] = args;
+          const isNewOffset = name === "utcOffset" && value !== undefined;
+          // From another offset than that of the process, Day.js shows a wrong time.
+          const plain =
+            isNewOffset && !keepLocalTime
+              ? dayjsFactory(+this, { locale: this.$L })
+              : toPlain(this);
+          const result = plain[name](...args.map(toPlain));
+          if (!dayjsFactory.isDayjs(result)) return result;
+          if (result === plain) return this; // not an offset
+          if (isNewOffset) result.$x = { ...result.$x, $timezone: undefined };
+          if (name !== "tz" || !this.isValid()) {
+            return toNative(result, this.$C);
+          }
+          // Only the zone is needed from Day.js, which can be an hour off.
+          const instant = keepLocalTime
+            ? instantOf(result.$x.$timezone, wallClockOf(this))
+            : +this;
+          return toNative(result, this.$C, instant);
+        };
+      },
     });
-    return localeConfig; // eslint-disable-line consistent-return
+  });
+
+  /** Convert a Day.js instance to a calendar system (default: Gregorian). */
+  proto.toCalendarSystem = function (calendar = GREGORY) {
+    getCalendarSystem(calendar);
+    const plain = isNative(this) ? toPlain(this) : copy(this);
+    if (calendar !== GREGORY) return toNative(plain, calendar, this.$instant);
+    plain.$C = GREGORY;
+    return plain;
   };
+
+  // The `isLeapYear` plugin of Day.js is optional, and replaces this if used.
+  if (!proto.isLeapYear) {
+    proto.isLeapYear = function () {
+      return getCalendarSystem(GREGORY).isLeapYear(this.$y);
+    };
+  }
+
+  /** Register a calendar system under a name. */
+  dayjsFactory.registerCalendarSystem = (name, calendarSystem) => {
+    if (calendarSystem.constructor.typeName !== "CalendarSystemBase") {
+      throw new Error("Calendar system must extend CalendarSystemBase");
+    }
+    calendarSystems[name] = calendarSystem;
+  };
+
+  dayjsFactory.getRegisteredCalendarSystem = getCalendarSystem;
+
+  const noDefaultCalendar = () => {
+    throw new Error(
+      "There is no default calendar system since version 3. " +
+        "Call .toCalendarSystem(name) on the instance.",
+    );
+  };
+  dayjsFactory.toCalendarSystem = noDefaultCalendar;
+  dayjsFactory.toCalendarSystem.setDefault = noDefaultCalendar;
+
+  // Same as the `updateLocale` plugin of Day.js, which takes precedence.
+  // Changes a locale for the whole process; this plugin never calls it.
+  if (!dayjsFactory.updateLocale) {
+    dayjsFactory.updateLocale = (locale, customConfig) => {
+      const localeConfig = dayjsFactory.Ls[locale];
+      return localeConfig && Object.assign(localeConfig, customConfig);
+    };
+  }
 
   // Create a Day.js instance from a date in a calendar system.
   // The month is 1-based here (1 = first month), unlike `.month()`.
@@ -542,25 +733,24 @@ export default (options, dayjsClass, dayjsFactory) => {
     hour = 0,
     minute = 0,
     second = 0,
-    millisecond = 0
+    millisecond = 0,
   ) => {
     // Text must become numbers first: "1403" + 1 is "14031".
     [year, month, day] = parseDate(year, month, day);
-    if (!calendarSystems[name]) {
-      throw new Error(`Calendar system '${name}' is not registered.`);
-    }
-    const gregorian = calendarSystems[name].convertToGregorian(
+    const gregorian = getCalendarSystem(name).convertToGregorian(
       year,
       month - 1,
-      day
+      day,
     );
-    const date = new Date(0);
-    date.setFullYear(gregorian.year, gregorian.month, gregorian.day);
-    date.setHours(hour, minute, second, millisecond);
-    if (Number.isNaN(date.getTime())) throw new RangeError("Invalid date");
-    return dayjsFactory(date);
+    return dayjsFactory(
+      setLocal(
+        new Date(0),
+        [gregorian.year, gregorian.month, gregorian.day],
+        [hour, minute, second, millisecond],
+      ),
+    );
   };
 
   // Register the Gregorian calendar system by default
-  dayjsFactory.registerCalendarSystem("gregory", new GregoryCalendarSystem());
+  dayjsFactory.registerCalendarSystem(GREGORY, new GregoryCalendarSystem());
 };
