@@ -16,6 +16,21 @@ import { checkYear, parseDate } from "./calendarUtils/guards";
 
 const GREGORY = "gregory";
 
+const START_OF_DAY = [0, 0, 0, 0];
+const END_OF_DAY = [23, 59, 59, 999];
+
+/**
+ * Moves a local `Date` to another date and time. The date is set at noon, because
+ * a time near midnight may not exist there (clocks go forward), and JavaScript
+ * would silently take the next day.
+ */
+const setLocal = (date, [year, month, day], time) => {
+  date.setHours(12);
+  date.setFullYear(year, month, day);
+  date.setHours(...time);
+  return date;
+};
+
 // Methods of Day.js and its plugins that work on the instant, not on calendar
 // fields. They run on the Gregorian equivalent and the calendar is put back.
 const INSTANT_METHODS = [
@@ -60,9 +75,9 @@ export default (options, dayjsClass, dayjsFactory) => {
     let wallClock = $d;
     if ($u) {
       // Calendar systems read local fields.
-      wallClock = new Date(0);
-      wallClock.setFullYear($y, $M, $D);
-      wallClock.setHours($H, $m, $s, $ms);
+      wallClock = setLocal(new Date(0), [$y, $M, $D], [$H, $m, $s, $ms]);
+      // The time can be missing in the zone of the process. The date matters more.
+      if (wallClock.getDate() !== $D) wallClock.setFullYear($y, $M, $D);
     }
     const native = getCalendarSystem(instance.$C).convertFromGregorian(
       wallClock,
@@ -113,10 +128,22 @@ export default (options, dayjsClass, dayjsFactory) => {
             .locale(instance.$L);
     } else {
       const date = new Date(instance.$d);
-      const utc = instance.$u ? "UTC" : "";
-      date[`set${utc}FullYear`](year, month, day);
-      date[`set${utc}Hours`](...time);
+      if (instance.$u) {
+        date.setUTCFullYear(year, month, day);
+        date.setUTCHours(...time);
+      } else {
+        setLocal(date, [year, month, day], time);
+      }
       plain = Utils.w(date, instance);
+    }
+    if (time === END_OF_DAY) {
+      const target = new Date(0);
+      target.setUTCFullYear(year, month, day);
+      if (plain.$D !== target.getUTCDate()) {
+        // The day ends before 23:59, so its last moment is just before the next day.
+        return atGregorian(instance, { year, month, day: day + 1 }, START_OF_DAY)
+          .subtract(1, "millisecond");
+      }
     }
     return toNative(plain, instance.$C);
   };
@@ -231,7 +258,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     startOf(units, startOf) {
       return change(this, () => {
         const isStart = Utils.u(startOf) || startOf;
-        const time = isStart ? [0, 0, 0, 0] : [23, 59, 59, 999];
+        const time = isStart ? START_OF_DAY : END_OF_DAY;
         const system = getCalendarSystem(this.$C);
         const { $y, $M, $D, $W } = this;
         const unit = Utils.p(units);
@@ -418,10 +445,13 @@ export default (options, dayjsClass, dayjsFactory) => {
       month - 1,
       day,
     );
-    const date = new Date(0);
-    date.setFullYear(gregorian.year, gregorian.month, gregorian.day);
-    date.setHours(hour, minute, second, millisecond);
-    return dayjsFactory(date);
+    return dayjsFactory(
+      setLocal(
+        new Date(0),
+        [gregorian.year, gregorian.month, gregorian.day],
+        [hour, minute, second, millisecond],
+      ),
+    );
   };
 
   // Register the Gregorian calendar system by default
