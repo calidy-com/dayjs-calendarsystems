@@ -5,6 +5,7 @@
  */
 import dayjs from "dayjs";
 import calendarSystems from "../src/index";
+import { nativeToDay } from "../src/calendarUtils/dayNumbers";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
@@ -21,12 +22,25 @@ const SYSTEMS = {
 const IMPOSSIBLE = ["2025", "1", "", null, undefined, true, NaN, 1.5, Infinity, -Infinity, 1e15, -1e15, 1e12];
 
 // The calendars whose own conversions check their input.
-const CHECKED = ["amazigh"];
+const CHECKED = ["islamic", "persian", "ethiopic", "amazigh"];
 
 dayjs.extend(calendarSystems);
 Object.entries(SYSTEMS).forEach(([name, system]) => dayjs.registerCalendarSystem(name, system));
 
 describe.each(IMPOSSIBLE.map((value) => [value]))("%p is rejected", (value) => {
+  test("by nativeToDay(), before it uses the rules of the calendar", () => {
+    const rules = {
+      months: 12,
+      yearStart: jest.fn(() => 0),
+      monthLength: jest.fn(() => 30),
+    };
+    expect(() => nativeToDay(rules, value, 0, 1)).toThrow(RangeError);
+    expect(() => nativeToDay(rules, 1403, value, 1)).toThrow(RangeError);
+    expect(() => nativeToDay(rules, 1403, 0, value)).toThrow(RangeError);
+    expect(rules.yearStart).not.toHaveBeenCalled();
+    expect(rules.monthLength).not.toHaveBeenCalled();
+  });
+
   test.each(["gregory", ...Object.keys(SYSTEMS)])("by fromCalendarSystem(%p), before the conversion", (name) => {
     const convert = jest.spyOn(dayjs.getRegisteredCalendarSystem(name), "convertToGregorian");
     expect(() => dayjs.fromCalendarSystem(name, value, 1, 1)).toThrow(RangeError);
@@ -69,4 +83,11 @@ describe.each(CHECKED)("methods of Day.js objects in %p", (name) => {
     expect(invalid.startOf("month").isValid()).toBe(false);
     expect(invalid.toCalendarSystem("gregory").isValid()).toBe(false);
   });
+});
+
+test("dates just outside the range of Date are rejected", () => {
+  Object.keys(SYSTEMS).forEach((name) => {
+    expect(() => dayjs.fromCalendarSystem(name, 299999, 1, 1)).toThrow(RangeError);
+  });
+  expect(() => SYSTEMS.persian.convertToJulian(299999, 0, 1)).toThrow(RangeError);
 });

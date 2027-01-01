@@ -556,6 +556,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     const date = new Date(0);
     date.setFullYear(gregorian.year, gregorian.month, gregorian.day);
     date.setHours(hour, minute, second, millisecond);
+    if (Number.isNaN(date.getTime())) throw new RangeError("Invalid date");
     return dayjsFactory(date);
   };
 

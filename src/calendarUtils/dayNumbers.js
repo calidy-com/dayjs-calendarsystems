@@ -9,6 +9,8 @@
  * @author Calidy.com, Amir Moradi (https://calidy.com/)
  */
 
+import { checkDate } from "./guards";
+
 const MS_PER_DAY = 86400000;
 
 /** Julian Day of 1970-01-01T00:00. */
@@ -68,13 +70,14 @@ export function julianToDay(julianDay) {
  * the last day of the previous month, which is what `endOf("month")` asks for.
  */
 export function nativeToDay(rules, year, month, day) {
+  checkDate(year, month, day);
   const nativeYear = year + Math.floor(month / rules.months);
   const nativeMonth = month - (nativeYear - year) * rules.months;
   let result = rules.yearStart(nativeYear) + day - 1;
   for (let m = 0; m < nativeMonth; m += 1) {
     result += rules.monthLength(nativeYear, m);
   }
-  return result;
+  return checkRange(result);
 }
 
 /** Native `{ year, month, day }` of a day number, with a 0-based month. */
