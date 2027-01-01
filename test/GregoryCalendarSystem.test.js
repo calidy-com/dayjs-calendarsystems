@@ -1,3 +1,5 @@
+import dayjs from "dayjs";
+import calendarSystems from "../src/index";
 import GregoryCalendarSystem from "../src/calendarSystems/GregoryCalendarSystem";
 
 describe("GregoryCalendarSystem", () => {
@@ -239,5 +241,14 @@ describe("GregoryCalendarSystem", () => {
       const converted2 = gregoryCalendar.convertFromGregorian(nonLeapCentury);
       expect(converted2.getDate()).toBe(28);
     });
+  });
+
+  test("works under another name", () => {
+    dayjs.extend(calendarSystems);
+    dayjs.registerCalendarSystem("gregorian", new GregoryCalendarSystem());
+    const date = dayjs("2024-02-29T10:30").toCalendarSystem("gregorian");
+    expect(date.format("D MMMM YYYY HH:mm")).toBe("29 February 2024 10:30");
+    expect(date.add(1, "year").format("YYYY-MM-DD")).toBe("2025-02-28");
+    expect(date.isLeapYear()).toBe(true);
   });
 });

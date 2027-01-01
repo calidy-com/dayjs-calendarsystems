@@ -328,6 +328,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     const native = getCalendarSystem(instance.$C).convertFromGregorian(
       localDate,
     );
+    // The Gregorian calendar, under a name of the caller, returns the date that it gets.
+    if (native instanceof Date) return;
     instance.$y = native.year;
     instance.$M = native.month;
     instance.$D = native.day;
