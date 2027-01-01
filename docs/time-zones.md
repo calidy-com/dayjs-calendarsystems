@@ -20,6 +20,9 @@ date.format('YYYY-MM-DD HH:mm');                     // '1403-01-01 20:45'
 date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // '1403-01-02 00:15'
 ```
 
+In version 2, `tz()`, `utc()`, `utcOffset()` and `local()` returned a Gregorian object. See
+[what to change](migration-3.md#time-zones-keep-the-calendar).
+
 ## The promise
 
 However Day.js made an object, `date.toCalendarSystem(name)` shows the same hour, minute, second and millisecond as
