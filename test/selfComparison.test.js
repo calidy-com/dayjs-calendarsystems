@@ -32,10 +32,9 @@ test.each(Object.keys(SYSTEMS))("%s", (name) => {
       if (date.isBefore(date, unit)) wrong.add(`isBefore ${unit}`);
       if (date.isAfter(date, unit)) wrong.add(`isAfter ${unit}`);
     });
-    // The week has the same seven days as in the Gregorian calendar. Not on Mars: the plugin
-    // sets the date, and one sol can have two days on Earth.
+    // The week has the same seven days as in the Gregorian calendar.
     const week = dayjs(date.valueOf()).startOf("isoWeek");
-    if (name !== "mars" && !date.startOf("isoWeek").isSame(week)) wrong.add("startOf isoWeek");
+    if (!date.startOf("isoWeek").isSame(week)) wrong.add("startOf isoWeek");
   }
   expect([...wrong]).toEqual([]);
 });
