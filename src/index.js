@@ -218,7 +218,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     const anchor = from.add(whole, unit);
     const step = to - anchor < 0 ? -1 : 1;
     const next = from.add(whole + step, unit);
-    return -(whole + (step * (to - anchor)) / Math.abs(next - anchor)) || 0;
+    return -(whole + (to - anchor) / Math.abs(next - anchor)) || 0;
   };
 
   Object.assign(calendarProto, {
