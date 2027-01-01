@@ -1,11 +1,19 @@
 {
-    "env": {
-      "es6": true,
-      "node": true,
-      "browser": true
-    },
-    "parserOptions": {
-        "ecmaVersion": 2022,
-        "sourceType": "module"
-      }
+  "root": true,
+  "extends": "eslint:recommended",
+  "env": {
+    "es2022": true,
+    "node": true,
+    "browser": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "module"
+  },
+  "rules": {
+    "no-unused-vars": ["error", { "args": "none" }]
+  },
+  "overrides": [
+    { "files": ["test/**/*.js"], "env": { "jest": true } }
+  ]
 }

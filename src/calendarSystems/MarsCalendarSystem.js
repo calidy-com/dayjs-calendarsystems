@@ -40,14 +40,9 @@ import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
 // Constants for Mars timekeeping
 const SECONDS_PER_SOL = 88775.244; // 24h 39m 35.244s
 const EARTH_DAYS_PER_SOL = 1.0274912517;
-const SOLS_PER_MARS_YEAR = 668.5907;
-const EARTH_DAYS_PER_MARS_YEAR = 686.9711;
 
-// Mars Sol Date (MSD) epoch: December 29, 1873 12:09 UTC
-// This corresponds to JD 2405522.0 in Terrestrial Time
-const MSD_EPOCH_JD = 2405522.0;
-
-// Alternative epoch for MSD calculation (used in NASA's formula)
+// Mars Sol Date (MSD) 0 is December 29, 1873 12:09 UTC, JD 2405522.0 in
+// Terrestrial Time. These are the constants of NASA's formula.
 const MSD_JULIAN_OFFSET = 2451549.5;
 const MSD_BASE_OFFSET = 44796.0;
 const MSD_CORRECTION = 0.0009626;

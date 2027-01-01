@@ -106,7 +106,6 @@ describe("MarsCalendarSystem", () => {
   describe("Mars Sol Date (MSD) Conversions", () => {
     test("should convert epoch date correctly (MSD 0)", () => {
       // December 29, 1873 12:09 UTC should be approximately MSD 0
-      const epochDate = new Date(Date.UTC(1873, 11, 29, 12, 9, 0));
       const julianDay = CalendarUtils.gregorian_to_jd(1873, 12, 29) + 0.5;
       const msd = marsCalendar.julianDayToMSD(julianDay);
 

@@ -25,10 +25,6 @@ import CalendarSystemBase from "./CalendarSystemBase";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
-// Chinese calendar epoch: 2636 BCE (year 1 of the traditional calendar)
-// This corresponds to the reign of the Yellow Emperor (Huangdi)
-const CHINESE_EPOCH_JD = 758325.5; // February 15, 2637 BCE (Gregorian proleptic)
-
 // Heavenly Stems (Tiān Gān) - 天干
 const HEAVENLY_STEMS = [
   "Jiǎ", "Yǐ", "Bǐng", "Dīng", "Wù", "Jǐ", "Gēng", "Xīn", "Rén", "Guǐ"
@@ -214,8 +210,6 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
    */
   approximateConversion(date) {
     const gregYear = date.getFullYear();
-    const gregMonth = date.getMonth();
-    const gregDay = date.getDate();
 
     // Find Chinese New Year for this Gregorian year
     let chineseNewYear = CHINESE_NEW_YEAR_DATES[gregYear];
