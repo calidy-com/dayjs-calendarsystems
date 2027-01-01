@@ -19,6 +19,9 @@ export declare abstract class CalendarSystemBase {
     /** 0-based index of the month that starts the year. */
     readonly firstMonth: number;
     monthsInYear(year: number): number;
-    /** `month` is 0-based. */
+    /** Months between a fixed point and the start of the year. Override it if `monthsInYear()` varies. */
+    monthsBefore(year: number): number;
+    normalizeMonth(year: number, position: number): { year: number; position: number; };
+    /** `month` is 0-based. Throws a RangeError if the year does not have it. */
     daysInMonth(year: number, month: number): number;
 }

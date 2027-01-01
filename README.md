@@ -533,6 +533,17 @@ date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
 date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 ```
 
+### Impossible Dates
+
+Values from users are safe to pass on. Fractions, `NaN`, infinite and huge numbers end at
+once, in an explicit error:
+
+- `add`, `subtract`, `set`, `startOf` and `endOf` give an invalid object, as in Day.js.
+  Check it with `isValid()`.
+- `dayjs.fromCalendarSystem()` and the methods of the calendar systems throw a `RangeError`.
+
+Days may overflow, as in `new Date()`: day 31 of a month of 30 days is the first of the next.
+
 ### Get Registered Calendar System
 
 ```javascript
@@ -738,7 +749,8 @@ class MyCustomCalendarSystem extends CalendarSystemBase {
     return year % 4 === 0;
   }
 
-  // Optional: number of months in a year (default: 12)
+  // Optional: number of months in a year (default: 12). If it varies between years,
+  // also implement monthsBefore(year): the months between a fixed point and that year.
   monthsInYear(year) {
     return 12;
   }
@@ -837,6 +849,7 @@ function convertToPersian(date: Dayjs): Dayjs {
 | `day(n)` set the day of the month | It sets the day of the week, as in Day.js. `date(n)` sets the day of the month |
 | `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
 | In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year |
+| Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
 | With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
 | `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |
 | `.locale()` changed the month names of the shared locale, also for Gregorian dates | It changes only the instance. Gregorian dates use the month names of Day.js |

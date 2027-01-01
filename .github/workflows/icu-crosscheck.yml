@@ -35,7 +35,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Compare with ICU
-        run: npm run test:icu -- conversionRegressions calendarInstances isolation
+        run: npm run test:icu -- conversionRegressions calendarInstances isolation impossibleDates
         env:
           CI: true
           TZ: ${{ matrix.tz }}

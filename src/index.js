@@ -12,6 +12,7 @@
  * and there is no default calendar that one caller could set for another.
  */
 import GregoryCalendarSystem from "./calendarSystems/GregoryCalendarSystem";
+import { checkDate, checkYear } from "./calendarUtils/guards";
 
 const GREGORY = "gregory";
 
@@ -42,10 +43,12 @@ export default (options, dayjsClass, dayjsFactory) => {
   };
 
   const isNative = (value) =>
-    dayjsFactory.isDayjs(value) && Object.getPrototypeOf(value) === calendarProto;
+    dayjsFactory.isDayjs(value) &&
+    Object.getPrototypeOf(value) === calendarProto;
 
   /** The same instant, zone and locale as a plain Day.js object. */
-  const toPlain = (value) => (isNative(value) ? Utils.w(value.$d, value) : value);
+  const toPlain = (value) =>
+    isNative(value) ? Utils.w(value.$d, value) : value;
 
   /** Replaces the Gregorian fields that Day.js read from `$d` by native ones. */
   const readNativeFields = (instance) => {
@@ -61,7 +64,9 @@ export default (options, dayjsClass, dayjsFactory) => {
       wallClock.setFullYear($y, $M, $D);
       wallClock.setHours($H, $m, $s, $ms);
     }
-    const native = getCalendarSystem(instance.$C).convertFromGregorian(wallClock);
+    const native = getCalendarSystem(instance.$C).convertFromGregorian(
+      wallClock,
+    );
     instance.$y = native.year;
     instance.$M = native.month;
     instance.$D = native.day;
@@ -75,11 +80,24 @@ export default (options, dayjsClass, dayjsFactory) => {
     return instance;
   };
 
+  /**
+   * Runs a calculation that changes a date. Like Day.js, it gives an invalid object
+   * for a date that does not exist, and it does not throw.
+   */
+  const change = (instance, calculate) => {
+    try {
+      if (instance.isValid()) return calculate();
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+    return toNative(Utils.w(new Date(NaN), instance), instance.$C);
+  };
+
   /** `instance` moved to another Gregorian date and wall-clock time, in its zone. */
   const atGregorian = (
     instance,
     { year, month, day },
-    time = [instance.$H, instance.$m, instance.$s, instance.$ms]
+    time = [instance.$H, instance.$m, instance.$s, instance.$ms],
   ) => {
     const zone = instance.$x.$timezone;
     let plain;
@@ -90,7 +108,9 @@ export default (options, dayjsClass, dayjsFactory) => {
       date.setUTCHours(...time);
       plain = Number.isNaN(date.getTime())
         ? Utils.w(date, instance)
-        : dayjsFactory.tz(date.toISOString().slice(0, -1), zone).locale(instance.$L);
+        : dayjsFactory
+            .tz(date.toISOString().slice(0, -1), zone)
+            .locale(instance.$L);
     } else {
       const date = new Date(instance.$d);
       const utc = instance.$u ? "UTC" : "";
@@ -111,9 +131,9 @@ export default (options, dayjsClass, dayjsFactory) => {
         instance.$H,
         instance.$m,
         instance.$s,
-        instance.$ms
+        instance.$ms,
       ),
-      time
+      time,
     );
 
   const addDays = (instance, days, time) =>
@@ -124,7 +144,7 @@ export default (options, dayjsClass, dayjsFactory) => {
         month: instance.$G_M,
         day: instance.$G_D + days,
       },
-      time
+      time,
     );
 
   /** Same day in another month, or the last day of a shorter month. */
@@ -143,21 +163,15 @@ export default (options, dayjsClass, dayjsFactory) => {
 
   const addMonths = (instance, number) => {
     const system = getCalendarSystem(instance.$C);
-    let year = instance.$y;
-    let position = positionOf(system, year, instance.$M) + Math.trunc(number);
-    if (!Number.isFinite(position)) return atNative(instance, NaN, 0, 1);
-    while (position < 0) {
-      year -= 1;
-      position += system.monthsInYear(year);
-    }
-    while (position >= system.monthsInYear(year)) {
-      position -= system.monthsInYear(year);
-      year += 1;
-    }
+    const { year, position } = system.normalizeMonth(
+      instance.$y,
+      positionOf(system, instance.$y, instance.$M) + Math.trunc(number),
+    );
     return inMonth(instance, year, monthAt(system, year, position));
   };
 
   const inYear = (instance, year) => {
+    checkYear(year);
     const lastMonth = getCalendarSystem(instance.$C).monthsInYear(year) - 1;
     return inMonth(instance, year, Math.min(instance.$M, lastMonth));
   };
@@ -168,12 +182,10 @@ export default (options, dayjsClass, dayjsFactory) => {
     let whole = to.$y - from.$y;
     if (unit === "month") {
       const system = getCalendarSystem(from.$C);
-      const [first, last] = [from.$y, to.$y].sort((a, b) => a - b);
-      let months = 0;
-      for (let y = first; y < last; y += 1) months += system.monthsInYear(y);
       whole =
-        Math.sign(whole) * months +
+        system.monthsBefore(to.$y) +
         positionOf(system, to.$y, to.$M) -
+        system.monthsBefore(from.$y) -
         positionOf(system, from.$y, from.$M);
     }
     const anchor = from.add(whole, unit);
@@ -195,7 +207,10 @@ export default (options, dayjsClass, dayjsFactory) => {
     $locale() {
       return {
         ...proto.$locale.call(this),
-        ...getCalendarSystem(this.$C).localeOverride(this.$L, this.$y),
+        ...getCalendarSystem(this.$C).localeOverride(
+          this.$L,
+          this.isValid() ? this.$y : undefined,
+        ),
       };
     },
 
@@ -205,101 +220,108 @@ export default (options, dayjsClass, dayjsFactory) => {
     },
 
     daysInMonth() {
+      if (!this.isValid()) return NaN;
       return getCalendarSystem(this.$C).daysInMonth(this.$y, this.$M);
     },
 
     isLeapYear() {
-      return getCalendarSystem(this.$C).isLeapYear(this.$y);
+      return this.isValid() && getCalendarSystem(this.$C).isLeapYear(this.$y);
     },
 
     startOf(units, startOf) {
-      const isStart = Utils.u(startOf) || startOf;
-      const time = isStart ? [0, 0, 0, 0] : [23, 59, 59, 999];
-      const system = getCalendarSystem(this.$C);
-      const { $y, $M, $D, $W } = this;
-      const unit = Utils.p(units);
-      const edgeOfMonth = (month) =>
-        atNative(this, $y, month, isStart ? 1 : system.daysInMonth($y, month), time);
-
-      switch (unit) {
-        case "year":
-          return edgeOfMonth(
-            monthAt(system, $y, isStart ? 0 : system.monthsInYear($y) - 1)
+      return change(this, () => {
+        const isStart = Utils.u(startOf) || startOf;
+        const time = isStart ? [0, 0, 0, 0] : [23, 59, 59, 999];
+        const system = getCalendarSystem(this.$C);
+        const { $y, $M, $D, $W } = this;
+        const unit = Utils.p(units);
+        const edgeOfMonth = (month) =>
+          atNative(
+            this,
+            $y,
+            month,
+            isStart ? 1 : system.daysInMonth($y, month),
+            time,
           );
-        case "month":
-          return edgeOfMonth($M);
-        case "week": {
-          const weekStart = this.$locale().weekStart || 0;
-          const gap = ($W - weekStart + 7) % 7;
-          return addDays(this, isStart ? -gap : 6 - gap, time);
+
+        switch (unit) {
+          case "year":
+            return edgeOfMonth(
+              monthAt(system, $y, isStart ? 0 : system.monthsInYear($y) - 1),
+            );
+          case "month":
+            return edgeOfMonth($M);
+          case "week": {
+            const weekStart = this.$locale().weekStart || 0;
+            const gap = ($W - weekStart + 7) % 7;
+            return addDays(this, isStart ? -gap : 6 - gap, time);
+          }
+          case "day":
+          case "date":
+            return addDays(this, 0, time);
+          case "hour":
+          case "minute":
+          case "second":
+            return toNative(toPlain(this).startOf(unit, isStart), this.$C);
+          default: {
+            // Units of other plugins, which build on the units above.
+            const result = proto.startOf.call(this, units, startOf);
+            return isNative(result) ? result : toNative(result, this.$C);
+          }
         }
-        case "day":
-        case "date":
-          return addDays(this, 0, time);
-        case "hour":
-        case "minute":
-        case "second":
-          return toNative(toPlain(this).startOf(unit, isStart), this.$C);
-        default: {
-          // Units of other plugins, which build on the units above.
-          const result = proto.startOf.call(this, units, startOf);
-          return isNative(result) ? result : toNative(result, this.$C);
-        }
-      }
+      });
     },
 
     add(number, units) {
-      const unit = Utils.p(units);
-      switch (unit) {
-        case "month":
-          return addMonths(this, Number(number));
-        case "year":
-          return inYear(this, this.$y + Math.trunc(number));
-        case "day":
-          return addDays(this, Math.round(number));
-        case "week":
-          return addDays(this, Math.round(number * 7));
-        case "hour":
-        case "minute":
-        case "second":
-        case "millisecond": {
-          const plain = toPlain(this).add(number, unit);
-          const zone = this.$x.$timezone;
-          return toNative(zone ? plain.tz(zone) : plain, this.$C);
+      return change(this, () => {
+        const unit = Utils.p(units);
+        switch (unit) {
+          case "month":
+            return addMonths(this, Number(number));
+          case "year":
+            return inYear(this, this.$y + Math.trunc(number));
+          case "day":
+            return addDays(this, Math.round(number));
+          case "week":
+            return addDays(this, Math.round(number * 7));
+          case "hour":
+          case "minute":
+          case "second":
+          case "millisecond": {
+            const plain = toPlain(this).add(number, unit);
+            const zone = this.$x.$timezone;
+            return toNative(zone ? plain.tz(zone) : plain, this.$C);
+          }
+          default: {
+            const result = proto.add.call(this, number, units);
+            return isNative(result) ? result : toNative(result, this.$C);
+          }
         }
-        default: {
-          const result = proto.add.call(this, number, units);
-          return isNative(result) ? result : toNative(result, this.$C);
-        }
-      }
+      });
     },
 
     $set(units, value) {
       const unit = Utils.p(units);
-      const { $y, $M, $D, $W } = this;
-      const number = Number(value);
-      let result;
-      switch (unit) {
-        case "year":
-          result = inYear(this, Math.trunc(number));
-          break;
-        case "month": {
-          const months = getCalendarSystem(this.$C).monthsInYear($y);
-          result =
-            number >= 0 && number < months
-              ? inMonth(this, $y, Math.trunc(number))
+      const { $y, $M, $W } = this;
+      const number = Math.trunc(value);
+      const result = change(this, () => {
+        switch (unit) {
+          case "year":
+            return inYear(this, number);
+          case "month": {
+            const months = getCalendarSystem(this.$C).monthsInYear($y);
+            return number >= 0 && number < months
+              ? inMonth(this, $y, number)
               : addMonths(this, number - $M);
-          break;
+          }
+          case "date":
+            return atNative(this, $y, $M, number);
+          case "day":
+            return addDays(this, number - $W);
+          default:
+            return toNative(toPlain(this).set(units, value), this.$C);
         }
-        case "date":
-          result = atNative(this, $y, $M, number);
-          break;
-        case "day":
-          result = addDays(this, number - $W);
-          break;
-        default:
-          result = toNative(toPlain(this).set(units, value), this.$C);
-      }
+      });
       // `$set` changes the object it is called on; `set` clones first.
       delete this.$u;
       delete this.$offset;
@@ -312,6 +334,7 @@ export default (options, dayjsClass, dayjsFactory) => {
         return toPlain(this).diff(toPlain(input), units, float);
       }
       const that = toPlain(dayjsFactory(input)).toCalendarSystem(this.$C);
+      if (!this.isValid() || !that.isValid()) return NaN;
       const result = diffInUnit(this, that, unit);
       return float ? result : Utils.a(result);
     },
@@ -324,7 +347,9 @@ export default (options, dayjsClass, dayjsFactory) => {
         if (!proto[name]) return undefined;
         return (...args) => {
           const result = toPlain(this)[name](...args.map(toPlain));
-          return dayjsFactory.isDayjs(result) ? toNative(result, this.$C) : result;
+          return dayjsFactory.isDayjs(result)
+            ? toNative(result, this.$C)
+            : result;
         };
       },
     });
@@ -359,7 +384,7 @@ export default (options, dayjsClass, dayjsFactory) => {
   const noDefaultCalendar = () => {
     throw new Error(
       "There is no default calendar system since version 3: it was shared by " +
-        "all callers in the process. Call .toCalendarSystem(name) on the instance."
+        "all callers in the process. Call .toCalendarSystem(name) on the instance.",
     );
   };
   dayjsFactory.toCalendarSystem = noDefaultCalendar;
@@ -384,12 +409,13 @@ export default (options, dayjsClass, dayjsFactory) => {
     hour = 0,
     minute = 0,
     second = 0,
-    millisecond = 0
+    millisecond = 0,
   ) => {
+    checkDate(year, month, day);
     const gregorian = getCalendarSystem(name).convertToGregorian(
       year,
       month - 1,
-      day
+      day,
     );
     const date = new Date(0);
     date.setFullYear(gregorian.year, gregorian.month, gregorian.day);

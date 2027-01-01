@@ -9,6 +9,8 @@
  * @author Calidy.com, Amir Moradi (https://calidy.com/)
  */
 
+import { checkDate } from "./guards";
+
 const MS_PER_DAY = 86400000;
 
 /** Julian Day of 1970-01-01T00:00. */
@@ -19,10 +21,10 @@ const MAX_DAY = 1e8;
 
 /**
  * Throws for a day that no `Date` can hold. It also bounds the searches below,
- * which would run for a very long time. NaN passes and gives NaN fields.
+ * which would run for a very long time.
  */
 const checkRange = (dayNumber) => {
-  if (Math.abs(dayNumber) > MAX_DAY) {
+  if (!(Math.abs(dayNumber) <= MAX_DAY)) {
     throw new RangeError("Date outside the range of JavaScript dates");
   }
   return dayNumber;
@@ -68,6 +70,7 @@ export function julianToDay(julianDay) {
  * the last day of the previous month, which is what `endOf("month")` asks for.
  */
 export function nativeToDay(rules, year, month, day) {
+  checkDate(year, month, day);
   const nativeYear = year + Math.floor(month / rules.months);
   const nativeMonth = month - (nativeYear - year) * rules.months;
   let result = rules.yearStart(nativeYear) + day - 1;
