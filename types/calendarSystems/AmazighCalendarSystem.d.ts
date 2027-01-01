@@ -1,4 +1,4 @@
-import { CalendarSystemBase } from './CalendarSystemBase';
+import CalendarSystemBase from './CalendarSystemBase';
 
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };

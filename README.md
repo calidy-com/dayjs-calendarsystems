@@ -543,7 +543,7 @@ date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 
 ### Impossible Dates
 
-Values from users are safe to pass on. Fractions, `NaN`, infinite and huge numbers end at
+Values from users are safe to pass on. Whole numbers can be text (`"1403"`). Fractions, `NaN`, infinite and huge numbers end at
 once, in an explicit error:
 
 - `add`, `subtract`, `set`, `startOf` and `endOf` give an invalid object, as in Day.js.
@@ -607,6 +607,20 @@ Months and years are native ones:
 - `month()` is 0-based. Hebrew months count from Nisan, so the Hebrew year starts with
   month 6 (Tishri); `startOf('year')` is 1 Tishri.
 - Weeks start on the `weekStart` of the locale, as in Day.js.
+
+**Limit of `diff`:** the object on the left must have the calendar if you count months or
+years. Day.js compares month numbers, and the plugin does not change Day.js. A date without
+a calendar therefore gives a wrong number, without an error, when the other date has one:
+
+```javascript
+const from = dayjs('2024-01-01');
+const to = dayjs('2025-01-01').toCalendarSystem('persian');
+
+from.diff(to, 'month');                              // ❌ meaningless
+from.toCalendarSystem('persian').diff(to, 'month');  // ✅ Persian months
+from.diff(to.toCalendarSystem(), 'month');           // ✅ Gregorian months
+from.diff(to, 'day');                                // ✅ weeks, days and shorter are always right
+```
 
 ---
 
@@ -744,6 +758,7 @@ class MyCustomCalendarSystem extends CalendarSystemBase {
     };
   }
 
+  /** @returns {string[]} */
   monthNames() {
     return [
       'Month1', 'Month2', 'Month3', 'Month4',
@@ -752,18 +767,28 @@ class MyCustomCalendarSystem extends CalendarSystemBase {
     ];
   }
 
-  // Optional: used by isLeapYear()
+  /**
+   * Optional: used by isLeapYear()
+   * @param {number} year
+   */
   isLeapYear(year) {
     return year % 4 === 0;
   }
 
-  // Optional: number of months in a year (default: 12). If it varies between years,
-  // also implement monthsBefore(year): the months between a fixed point and that year.
+  /**
+   * Optional: number of months in a year (default: 12). If it varies between years,
+   * also implement monthsBefore(year): the months between a fixed point and that year.
+   * @param {number} year
+   */
   monthsInYear(year) {
     return 12;
   }
 
-  // Optional: days in a month (0-indexed); derived from convertToGregorian() by default
+  /**
+   * Optional: days in a month (0-indexed); derived from convertToGregorian() by default
+   * @param {number} year
+   * @param {number} month
+   */
   daysInMonth(year, month) {
     return 30;
   }
@@ -851,13 +876,20 @@ function convertToPersian(date: Dayjs): Dayjs {
 
 ### From Version 2 to 3
 
+Version 3.0.0 corrects the conversions, gives every object its own calendar and changes some
+results on purpose. Check these points before you update:
+
 | Version 2 | Version 3 |
 |---|---|
+| Hijri, Persian and Ethiopian dates could be wrong, mostly when converting to Gregorian | They equal ICU. If you stored converted dates, compare them again |
+| `dayjs.fromCalendarSystem()` could be a day off, and ignored the time | It is exact and uses the time. The month is 1-based |
 | `dayjs.toCalendarSystem.setDefault('persian')` set the calendar that `.toCalendarSystem()` used without an argument, for the whole process. `dayjs.toCalendarSystem('persian')` had no effect | Both throw. Call `.toCalendarSystem('persian')` on the instance; without an argument it is Gregorian |
 | `day(n)` set the day of the month | It sets the day of the week, as in Day.js. `date(n)` sets the day of the month |
 | `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
-| In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year |
+| In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year. Months are still numbered from Nisan: Tishri is `month()` 6 and prints as `07`, while ICU calls it month 1 |
+| Amazigh leap years followed two rules that disagreed | A year is leap if the Gregorian year it starts in is leap. Dates after the second month can move by one day |
 | Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
+| In TypeScript, `CalendarSystemBase` was a named export, which the JavaScript did not have | `import CalendarSystemBase from '…/calendarSystems/CalendarSystemBase'` |
 | With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
 | `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |
 | `.locale()` changed the month names of the shared locale, also for Gregorian dates | It changes only the instance. Gregorian dates use the month names of Day.js |

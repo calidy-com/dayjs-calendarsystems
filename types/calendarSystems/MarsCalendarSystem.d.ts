@@ -5,7 +5,7 @@
  * @project dayjs-calendarsystems
  */
 
-import { CalendarSystemBase } from './CalendarSystemBase';
+import CalendarSystemBase from './CalendarSystemBase';
 
 /**
  * Mars Calendar System implementing the Darian calendar
