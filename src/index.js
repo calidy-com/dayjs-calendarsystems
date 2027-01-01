@@ -107,56 +107,63 @@ const processOffsetAt = (instant) =>
   Math.round(new Date(instant).getTimezoneOffset() / 15) * 15;
 
 /**
- * The instant of a Day.js object in a named zone.
+ * The instant from which Day.js made an object in a named zone, if it was not moved
+ * over a clock change since.
  *
  * Its `valueOf()` is wrong near clock changes of the zone in which the process
  * runs, and for offsets with seconds: Day.js keeps the time of the zone in a
- * local `Date`, next to an offset. So this looks for the instant from which
- * Day.js makes this very object.
+ * local `Date`, next to an offset.
  *
  * `hasExactOffsets`: since Day.js 1.11.22, the offset is that of the zone. Before,
  * it is in whole minutes, and off by the clock change of the process.
  */
-const instantOfZoned = ({ $d, $ms, $offset, $x }, hasExactOffsets) => {
+const sourceOf = ({ $d, $ms, $offset, $x }, hasExactOffsets) => {
   const { $timezone, $localOffset } = $x;
-  if ($offset === undefined) return +$d; // in UTC mode
-  if ($localOffset !== undefined) {
-    // Made by `dayjs.tz(text, zone)`, and not moved over a clock change since.
-    const instant = $d - ($offset + $localOffset) * MS_PER_MINUTE;
-    if (processOffsetAt(instant) === $localOffset) return instant;
-  }
-  const isSource = (instant) => {
-    const offset = hasExactOffsets
+  /** Whether Day.js gives the offset of this object to an instant. */
+  const isSource = (instant, localDate, isExact = hasExactOffsets) => {
+    const offset = isExact
       ? offsetAt($timezone, instant) / MS_PER_MINUTE
       : -processOffsetAt(instant) -
-        Math.round((instant - ($d - $ms)) / MS_PER_MINUTE);
-    // Day.js takes offsets up to 16 for hours, and can be a second off before 1970.
-    const stored = Math.abs(offset) <= 16 ? offset * 60 : offset;
-    return Math.abs(stored - $offset) <= 1;
+        Math.round((instant - (localDate - $ms)) / MS_PER_MINUTE);
+    // Day.js rounds offsets, and takes those up to 16 for hours.
+    return Math.abs(offset) <= 16
+      ? Math.abs(offset * 60 - ($offset ?? 0)) <= 30
+      : Math.abs(offset - ($offset ?? 0)) <= (isExact ? 8 : 1);
   };
-  const instantsAt = (wallClock) =>
-    [-MS_PER_DAY, MS_PER_DAY]
-      .map((day) => wallClock - offsetAt($timezone, wallClock + day))
-      .filter(
-        (instant) => instant + offsetAt($timezone, instant) === wallClock,
-      );
-  const shown = toWallClock($d);
-  const possible = instantsAt(shown);
-  let source = possible.find(isSource);
-  if (source === undefined) {
-    // If the process skips a time, its `Date` shows a later one.
-    const before = new Date($d - MS_PER_DAY);
-    const skipped = +$d + toWallClock(before) - before;
-    if (skipped !== shown && +fromWallClock(skipped) === +$d) {
-      source = instantsAt(skipped).find(isSource);
+  if ($offset === undefined) {
+    // In UTC mode, for an offset of 0.
+    const wallClock = +$d + offsetAt($timezone, +$d);
+    return isSource(+$d, fromWallClock(wallClock)) ? +$d : undefined;
+  }
+  if ($localOffset !== undefined) {
+    // Made by `dayjs.tz(text, zone)`.
+    const instant = $d - ($offset + $localOffset) * MS_PER_MINUTE;
+    if (
+      processOffsetAt(instant) === $localOffset &&
+      isSource(instant, $d, true)
+    ) {
+      return instant;
     }
   }
-  if (source !== undefined) return source;
-  // Day.js moved the object since, and kept its offset.
-  const instant = shown - $offset * MS_PER_MINUTE;
+  const sourceAt = (wallClock, isExact) =>
+    [-MS_PER_DAY, MS_PER_DAY]
+      .map((day) => wallClock - offsetAt($timezone, wallClock + day))
+      .find(
+        (instant) =>
+          instant + offsetAt($timezone, instant) === wallClock &&
+          isSource(instant, $d, isExact),
+      );
+  const shown = toWallClock($d);
+  // If the process skips a time, its `Date` shows a later one.
+  const before = new Date($d - MS_PER_DAY);
+  const skipped = +$d + toWallClock(before) - before;
   return (
-    possible.find((other) => Math.abs(other - instant) < 8 * MS_PER_MINUTE) ??
-    instant
+    sourceAt(shown) ??
+    (skipped !== shown && +fromWallClock(skipped) === +$d
+      ? sourceAt(skipped)
+      : undefined) ??
+    // Moved over a clock change of the process only.
+    sourceAt(shown, true)
   );
 };
 
@@ -190,13 +197,28 @@ export default (options, dayjsClass, dayjsFactory) => {
     dayjsFactory.isDayjs(value) &&
     Object.getPrototypeOf(value) === calendarProto;
 
-  /** The same instant, zone and locale as a plain Day.js object. */
+  /** The same time, zone and locale as a plain Day.js object. */
   const toPlain = (value) => {
     if (!isNative(value)) return value;
     const plain = Utils.w(value.$d, value);
-    // A local `Date` cannot show every time of another zone, see `readZone()`.
-    if (value.$x.$timezone) {
-      Object.defineProperty(plain, "valueOf", { value: () => value.$instant });
+    const { $instant } = value;
+    if ($instant !== undefined) {
+      // A local `Date` cannot show every time of another zone, see `readZone()`.
+      const { $G_y, $G_M, $G_D, $W, $H, $m, $s, $ms } = value;
+      Object.assign(plain, {
+        $y: $G_y,
+        $M: $G_M,
+        $D: $G_D,
+        $W,
+        $H,
+        $m,
+        $s,
+        $ms,
+      });
+      Object.defineProperties(plain, {
+        $instant: { value: $instant },
+        valueOf: { value: () => $instant },
+      });
     }
     return plain;
   };
@@ -209,16 +231,13 @@ export default (options, dayjsClass, dayjsFactory) => {
   };
 
   /**
-   * Sets the time of an instance in a named zone from its instant, and returns it
-   * as `Date.UTC()` of its fields. `$instant` is what counts from here on.
+   * Sets the time of an instance in a named zone from `$instant`, and returns it as
+   * `Date.UTC()` of its fields.
    */
   const readZone = (instance) => {
-    const { $x } = instance;
-    const instant =
-      instance.$instant ?? instantOfZoned(instance, keepsExactOffsets());
+    const { $instant: instant, $x } = instance;
     const offset = offsetAt($x.$timezone, instant);
     const date = new Date(instant + offset);
-    instance.$instant = instant;
     instance.$y = date.getUTCFullYear();
     instance.$M = date.getUTCMonth();
     instance.$D = date.getUTCDate();
@@ -244,15 +263,12 @@ export default (options, dayjsClass, dayjsFactory) => {
 
   /** Replaces the Gregorian fields that Day.js read from `$d` by native ones. */
   const readNativeFields = (instance) => {
-    const isZoned = Boolean(instance.$x.$timezone);
-    if (Number.isNaN(instance.$d.getTime())) {
-      if (isZoned) instance.$instant = NaN;
-      return;
-    }
     let localDate = instance.$d;
-    if (isZoned || instance.$u) {
+    if (Number.isNaN(localDate.getTime())) return;
+    const hasInstant = instance.$instant !== undefined;
+    if (hasInstant || instance.$u) {
       // Calendar systems read local fields.
-      localDate = fromWallClock(isZoned ? readZone(instance) : +localDate);
+      localDate = fromWallClock(hasInstant ? readZone(instance) : +localDate);
       const { $y, $M, $D } = instance;
       // The time can be missing in the zone of the process. The date matters more.
       if (localDate.getDate() !== $D) localDate.setFullYear($y, $M, $D);
@@ -268,7 +284,10 @@ export default (options, dayjsClass, dayjsFactory) => {
     instance.$D = native.day;
   };
 
-  /** A plain Day.js object in a calendar, at `instant` if it is in a named zone. */
+  /**
+   * A plain Day.js object in a calendar. It shows the time that Day.js shows, and
+   * has its `valueOf()`. In a named zone, `instant` replaces both.
+   */
   const toNative = (plain, calendar, instant) => {
     const instance = Object.assign(Object.create(calendarProto), plain);
     instance.$C = calendar;
@@ -283,7 +302,7 @@ export default (options, dayjsClass, dayjsFactory) => {
    */
   const change = (instance, calculate) => {
     try {
-      if (instance.isValid()) return calculate();
+      if (instance.isValid()) return calculate(settle(instance));
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
     }
@@ -294,6 +313,22 @@ export default (options, dayjsClass, dayjsFactory) => {
   const atInstant = (instance, instant) => {
     const date = new Date(instant);
     return toNative(Utils.w(date, instance), instance.$C, +date);
+  };
+
+  /**
+   * `instance` as a start for arithmetic. In a named zone, Day.js can show or report
+   * a wrong time, so this takes the instant from which Day.js made the object.
+   *
+   * Without such an instant, the object went through arithmetic of Day.js, which
+   * keeps the offset when clocks change. Then the time that it shows counts, and its
+   * `valueOf()` for hours and shorter units.
+   */
+  const settle = (instance) => {
+    if (!instance.$x.$timezone || instance.$instant !== undefined) {
+      return instance;
+    }
+    const source = sourceOf(instance, keepsExactOffsets());
+    return source === undefined ? instance : atInstant(instance, source);
   };
 
   /**
@@ -314,7 +349,8 @@ export default (options, dayjsClass, dayjsFactory) => {
 
   /** `Date.UTC()` of the Gregorian fields of `instance`. */
   const wallClockOf = ({ $d, $u, $x, $instant }) => {
-    if ($x.$timezone) return $instant + offsetAt($x.$timezone, $instant);
+    if ($instant !== undefined)
+      return $instant + offsetAt($x.$timezone, $instant);
     return $u ? +$d : toWallClock($d);
   };
 
@@ -441,7 +477,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     },
 
     valueOf() {
-      return this.$x.$timezone ? this.$instant : proto.valueOf.call(this);
+      return this.$instant ?? proto.valueOf.call(this);
     },
 
     $locale() {
@@ -470,15 +506,15 @@ export default (options, dayjsClass, dayjsFactory) => {
     },
 
     startOf(units, startOf) {
-      return change(this, () => {
+      return change(this, (date) => {
         const isStart = Utils.u(startOf) || startOf;
         const time = isStart ? START_OF_DAY : END_OF_DAY;
-        const system = getCalendarSystem(this.$C);
-        const { $y, $M, $W } = this;
+        const system = getCalendarSystem(date.$C);
+        const { $y, $M, $W } = date;
         const unit = Utils.p(units);
         const edgeOfMonth = (month) =>
           atNative(
-            this,
+            date,
             $y,
             month,
             isStart ? 1 : system.daysInMonth($y, month),
@@ -493,58 +529,58 @@ export default (options, dayjsClass, dayjsFactory) => {
           case "month":
             return edgeOfMonth($M);
           case "week": {
-            const weekStart = this.$locale().weekStart || 0;
+            const weekStart = date.$locale().weekStart || 0;
             const gap = ($W - weekStart + 7) % 7;
-            return addDays(this, isStart ? -gap : 6 - gap, time);
+            return addDays(date, isStart ? -gap : 6 - gap, time);
           }
           case "day":
           case "date":
-            return addDays(this, 0, time);
+            return addDays(date, 0, time);
           case "hour":
           case "minute":
           case "second": {
-            if (!this.$x.$timezone) {
-              return toNative(toPlain(this).startOf(unit, isStart), this.$C);
+            if (!date.$x.$timezone) {
+              return toNative(toPlain(date).startOf(unit, isStart), date.$C);
             }
             const length = UNIT_LENGTHS[unit];
-            const start = Math.floor(wallClockOf(this) / length) * length;
+            const start = Math.floor(wallClockOf(date) / length) * length;
             return atWallClock(
-              this,
+              date,
               isStart ? start : start + length - 1,
               !isStart,
             );
           }
           default: {
             // Units of other plugins, which build on the units above.
-            const result = proto.startOf.call(this, units, startOf);
-            return isNative(result) ? result : toNative(result, this.$C);
+            const result = proto.startOf.call(date, units, startOf);
+            return isNative(result) ? result : toNative(result, date.$C);
           }
         }
       });
     },
 
     add(number, units) {
-      return change(this, () => {
+      return change(this, (date) => {
         const unit = Utils.p(units);
         switch (unit) {
           case "month":
-            return addMonths(this, Number(number));
+            return addMonths(date, Number(number));
           case "year":
-            return inYear(this, this.$y + Math.trunc(number));
+            return inYear(date, date.$y + Math.trunc(number));
           case "day":
-            return addDays(this, Math.round(number));
+            return addDays(date, Math.round(number));
           case "week":
-            return addDays(this, Math.round(number * 7));
+            return addDays(date, Math.round(number * 7));
           case "hour":
           case "minute":
           case "second":
           case "millisecond":
-            return this.$x.$timezone
-              ? atInstant(this, +this + number * UNIT_LENGTHS[unit])
-              : toNative(toPlain(this).add(number, unit), this.$C);
+            return date.$x.$timezone
+              ? atInstant(date, +date + number * UNIT_LENGTHS[unit])
+              : toNative(toPlain(date).add(number, unit), date.$C);
           default: {
-            const result = proto.add.call(this, number, units);
-            return isNative(result) ? result : toNative(result, this.$C);
+            const result = proto.add.call(date, number, units);
+            return isNative(result) ? result : toNative(result, date.$C);
           }
         }
       });
@@ -552,32 +588,32 @@ export default (options, dayjsClass, dayjsFactory) => {
 
     $set(units, value) {
       const unit = Utils.p(units);
-      const { $y, $M, $W } = this;
       const number = Math.trunc(value);
-      const result = change(this, () => {
+      const result = change(this, (date) => {
+        const { $y, $M, $W } = date;
         switch (unit) {
           case "year":
-            return inYear(this, number);
+            return inYear(date, number);
           case "month": {
-            const months = getCalendarSystem(this.$C).monthsInYear($y);
+            const months = getCalendarSystem(date.$C).monthsInYear($y);
             return number >= 0 && number < months
-              ? inMonth(this, $y, number)
-              : addMonths(this, number - $M);
+              ? inMonth(date, $y, number)
+              : addMonths(date, number - $M);
           }
           case "date":
-            return atNative(this, $y, $M, number);
+            return atNative(date, $y, $M, number);
           case "day":
-            return addDays(this, number - $W);
+            return addDays(date, number - $W);
           case "hour":
-            return addDays(this, 0, [number, this.$m, this.$s, this.$ms]);
+            return addDays(date, 0, [number, date.$m, date.$s, date.$ms]);
           case "minute":
-            return moveClock(this, number - this.$m, unit);
+            return moveClock(date, number - date.$m, unit);
           case "second":
-            return moveClock(this, number - this.$s, unit);
+            return moveClock(date, number - date.$s, unit);
           case "millisecond":
-            return moveClock(this, number - this.$ms, unit);
+            return moveClock(date, number - date.$ms, unit);
           default:
-            return toNative(toPlain(this).set(units, value), this.$C);
+            return toNative(toPlain(date).set(units, value), date.$C);
         }
       });
       // `$set` changes the object it is called on; `set` clones first.
@@ -593,7 +629,11 @@ export default (options, dayjsClass, dayjsFactory) => {
       }
       const that = toPlain(dayjsFactory(input)).toCalendarSystem(this.$C);
       if (!this.isValid() || !that.isValid()) return NaN;
-      const result = diffInUnit(this, that, unit);
+      const [from, to] = [this, that].map((date) => {
+        const start = settle(date);
+        return start.$x.$timezone ? atInstant(start, +start) : start;
+      });
+      const result = diffInUnit(from, to, unit);
       return float ? result : Utils.a(result);
     },
   });

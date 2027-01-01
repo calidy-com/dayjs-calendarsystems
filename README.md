@@ -223,8 +223,13 @@ need `Intl`, so they give the same dates in runtimes without full ICU data.
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
 npm run build && npm run crosscheck   # built package, in eight time zones, with counts
-npm run test:matrix                   # a sample of the hours near clock changes, in 36 pairs of time zones
+npm run test:matrix                   # clock changes, in 36 pairs of time zones
 ```
+
+`npm test` checks 1 of 397 instants near clock changes. CI checks all of them, in 36 pairs
+of time zones and with two versions of Day.js (`MATRIX_EVERY=1 npm run test:matrix`). What
+Day.js itself gets wrong there is listed in `scripts/icu-crosscheck/dayjsDefects.json`; one
+case more or less fails the test.
 
 ---
 
@@ -542,10 +547,22 @@ date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
 date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 ```
 
-The time zone of the server does not change the result. Choose the calendar before the
-time zone, as here. The other order, `dayjs(date).tz(zone).toCalendarSystem(name)`, gives
-the same result, except during one hour a year on servers whose clock changes: when that
-clock goes forward, Day.js can make the same object from two instants an hour apart.
+The plugin changes the calendar and never the time: however Day.js made an object,
+`date.toCalendarSystem(name)` shows the same time of day and the same civil day as `date`.
+Its `valueOf()` and `toISOString()` return what those of `date` return.
+
+For exact arithmetic in a time zone, choose the calendar first, then the zone, then
+calculate. The result does not depend on the time zone of the server:
+
+```javascript
+dayjs(date).toCalendarSystem('persian').tz('America/New_York').add(5, 'month');   // exact
+dayjs(date).tz('America/New_York').add(5, 'month').toCalendarSystem('persian');   // as Day.js
+```
+
+In the second line Day.js calculates. It keeps the offset from before a clock change, so the
+time of day is right but the instant can be an hour off. Close to clock changes of the
+server, `.tz(zone)` of Day.js can also show or report another hour, and the calendar then
+does the same. For dates since 1970, servers that run in UTC do not have this second problem.
 
 When clocks change in the zone of the instance:
 
