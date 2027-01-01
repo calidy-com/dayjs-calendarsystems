@@ -96,6 +96,22 @@ describe("formatDate()", () => {
     );
   });
 
+  test("writes digits also where a language has letters for them", () => {
+    const write = (name, options) =>
+      formatDate(DATE.toCalendarSystem(name), options);
+    const letters = write("hebrew", { locale: "he" });
+    expect(letters).not.toMatch(/\p{Nd}/u);
+    expect(write("hebrew", { locale: "he", numerals: "latn" })).toBe(
+      letters.replace("כ״ב", "22").replace("תשפ״ז", "5787"),
+    );
+    expect(write("chinese", { locale: "zh", numerals: "latn" })).toBe(
+      write("chinese", { locale: "zh" }).replace("廿四", "24"),
+    );
+    expect(
+      write("hebrew", { locale: "he", numerals: "arab", day: "numeric" }),
+    ).toBe("٢٢");
+  });
+
   test("uses the numerals, the calendar and the fields that it is given", () => {
     const date = DATE.toCalendarSystem("persian");
     expect(formatDate(date, { locale: "fa", numerals: "latn" })).toBe(

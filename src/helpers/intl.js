@@ -37,6 +37,18 @@ const withoutEra = (parts) => {
   return [...parts.slice(0, index - before), ...parts.slice(index + 1 + after)];
 };
 
+/** Some languages write Hebrew and Chinese dates in letters, whatever the numerals. */
+const writeDigits = (parts, time, calendar, numerals) => {
+  ["day", "year"].forEach((type) => {
+    const part = parts.find((one) => one.type === type);
+    if (!part || /\p{Nd}/u.test(part.value)) return;
+    const digits = getFormatter("en", calendar, numerals, { [type]: "numeric" })
+      .formatToParts(time)
+      .find((one) => one.type === type);
+    if (digits) part.value = digits.value;
+  });
+};
+
 /**
  * Writes the date that an object shows, in the order that a language uses.
  *
@@ -60,9 +72,11 @@ export function formatDate(date, options = {}) {
     );
   }
   const fields = Object.keys(style).length ? style : { dateStyle: "long" };
+  const time = shownTime(date);
   const parts = getFormatter(locale, calendar, numerals, fields).formatToParts(
-    shownTime(date),
+    time,
   );
+  if (numerals) writeDigits(parts, time, calendar, numerals);
   return (era ? parts : withoutEra(parts)).map(({ value }) => value).join("");
 }
 
