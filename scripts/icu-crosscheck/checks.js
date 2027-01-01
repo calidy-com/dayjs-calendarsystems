@@ -108,7 +108,9 @@ function checkInstances(dayjs, calendar, months = icuMonths(calendar.id, calenda
   const endOfDay = (n) => `${isoOf(n)} 23:59`;
   const byMonth = new Map(months.map((m) => [`${m.year}/${m.month}`, m]));
 
-  months.forEach((m, i) => {
+  const bySerial = new Map(months.map((m) => [m.serial, m]));
+
+  months.forEach((m) => {
     const month = `${m.year}-${m.month + 1}`;
     const last = m.start + m.length - 1;
     const middle = m.start + Math.min(14, m.length - 1);
@@ -124,7 +126,7 @@ function checkInstances(dayjs, calendar, months = icuMonths(calendar.id, calenda
 
     // Month arithmetic keeps the day and clamps it to the target month.
     [1, 7, -1, -14].forEach((step) => {
-      const target = months[i + step];
+      const target = bySerial.get(m.serial + step);
       if (!target) return;
       const op = step > 0 ? 'add' : 'subtract';
       [0, m.length - 1].forEach((offset) => {
