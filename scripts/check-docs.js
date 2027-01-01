@@ -265,6 +265,8 @@ function checkLinks() {
         else if (anchor && !anchorsOf(read(target)).includes(anchor)) problems.push(`${page}: no heading ${link}`);
       });
   });
+  // The changelog of 3.0.0, which is made from the commits, sends readers to this part of the README.
+  if (!anchorsOf(read('README.md')).includes('from-version-2-to-3')) problems.push('README.md: no heading "From version 2 to 3"');
 }
 
 /** The page of the examples: every calendar there and back, and the code that it shows. */
