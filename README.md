@@ -138,6 +138,12 @@ counted them and [list them](docs/time-zones.md#what-dayjs-gets-wrong), because 
 **Impossible values end in an explicit error.** Conversions throw a `RangeError`, and calculations give
 an object whose `isValid()` is false.
 
+## From version 2 to 3
+
+Version 3 corrects wrong dates, and no longer changes Day.js for the whole program. Before you update, read the
+[migration guide](docs/migration-3.md). Look first at `tz()`, `utc()`, `utcOffset()` and `local()`: they
+[keep the calendar now](docs/migration-3.md#time-zones-keep-the-calendar), and no error tells you.
+
 ## Documentation
 
 | | |
