@@ -11,6 +11,8 @@ import { gregorianToDay } from "./dayNumbers";
 
 const MS_PER_DAY = 86400000;
 const MAX_CACHED_YEARS = 400;
+const FIRST_YEAR = 1;
+const LAST_YEAR = 4000;
 
 const formatters = {};
 const yearsByCalendar = {};
@@ -42,6 +44,11 @@ const read = (formatter, type, dayNumber) =>
  * leap month. The year is the Gregorian year in which it starts.
  */
 export function lunisolarYear(calendar, year) {
+  if (!Number.isInteger(year) || year < FIRST_YEAR || year > LAST_YEAR) {
+    throw new RangeError(
+      `Invalid year: ${year}. The '${calendar}' calendar has the years ${FIRST_YEAR} to ${LAST_YEAR}`
+    );
+  }
   const { day, month } = getFormatters(calendar);
   if (!yearsByCalendar[calendar]) yearsByCalendar[calendar] = new Map();
   const years = yearsByCalendar[calendar];
@@ -51,19 +58,24 @@ export function lunisolarYear(calendar, year) {
   // Months have 29 or 30 days, so day 31 is always in the next one.
   const nextMonth = (start) => startOfMonth(start + 30);
 
-  // The year starts between 20 January and 21 February.
+  // The year starts between 20 January and 21 February, in the second or third
+  // month from here. ICU was checked to agree for all supported years.
   let start = startOfMonth(gregorianToDay(year, 0, 19));
-  if (Number.isNaN(start)) throw new RangeError(`Invalid year: ${year}`);
-  while (read(month, "month", start) !== "1") start = nextMonth(start);
+  for (let i = 0; i < 3 && read(month, "month", start) !== "1"; i += 1) {
+    start = nextMonth(start);
+  }
 
   const months = [];
-  let name = "1";
-  do {
+  let name = read(month, "month", start);
+  while (months.length < 13 && (name !== "1" || months.length === 0)) {
     const next = nextMonth(start);
     months.push({ start, length: next - start, name });
     start = next;
     name = read(month, "month", start);
-  } while (name !== "1");
+  }
+  if (months[0].name !== "1" || name !== "1" || months.length < 12) {
+    throw new Error(`Intl gives no valid '${calendar}' year ${year}`);
+  }
 
   if (years.size >= MAX_CACHED_YEARS) years.clear();
   years.set(year, months);

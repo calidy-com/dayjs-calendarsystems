@@ -8,6 +8,8 @@
                 This program is in the public domain.
 */
 
+import { checkDate, checkJulianDay } from "./guards";
+
 //  Frequently-used constants
 
 var
@@ -1267,6 +1269,7 @@ function jd_to_persiana(jd)
     var year, month, day,
         adr, equinox, yday;
 
+    checkJulianDay(jd);
     jd = Math.floor(jd) + 0.5;
     adr = persiana_year(jd);
     year = adr[0];
@@ -1287,6 +1290,7 @@ function persiana_to_jd(year, month, day)
 {
     var adr, equinox, guess, jd;
 
+    checkDate(year, month, day);
     guess = (PERSIAN_EPOCH - 1) + (TropicalYear * ((year - 1) - 1));
     adr = new Array(year - 1, 0);
 

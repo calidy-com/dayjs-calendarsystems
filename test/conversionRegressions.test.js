@@ -88,3 +88,20 @@ describe("fromCalendarSystem", () => {
     expect(date("persian", 1403, 1, 1, 14, 30)).toBe("2024-03-20 14:30");
   });
 });
+
+describe("impossible dates", () => {
+  test("a date that Date cannot hold is an error, at once", () => {
+    [hijri, persian, ethiopian].forEach((calendar) => {
+      [1e15, -1e15, Infinity].forEach((number) => {
+        expect(() => calendar.convertToGregorian(number, 0, 1)).toThrow(RangeError);
+        expect(() => calendar.convertToGregorian(1400, 0, number)).toThrow(RangeError);
+      });
+    });
+    expect(() => ethiopian.convertFromJulian(1e15)).toThrow(RangeError);
+  });
+
+  test("an invalid Date ends; 2.1.1 searched forever for its Persian year", () => {
+    expect(() => persian.convertFromGregorian(new Date(NaN))).toThrow(RangeError);
+    expect(dayjs("nonsense").toCalendarSystem("persian").isValid()).toBe(false);
+  });
+});

@@ -29,6 +29,7 @@ import {
   gregorianToDay,
   julianToDay,
 } from "../calendarUtils/dayNumbers";
+import { checkDate, checkMonth, checkValid } from "../calendarUtils/guards";
 import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 import { lunisolarYear } from "../calendarUtils/lunisolarYears";
 
@@ -48,6 +49,9 @@ const ZODIAC_ANIMALS = [
   "Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake",
   "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"
 ];
+
+const MEAN_MONTH = 29.530588853; // days
+const NEW_YEAR_2000 = 10992; // day number of 5 February 2000
 
 // The cycle of 60 years starts in 4 CE (and in 1984).
 const cycleIndex = (year, length) => (((year - 4) % length) + length) % length;
@@ -85,8 +89,8 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month (29 or 30)
    */
   daysInMonth(year, month) {
-    const entry = lunisolarYear(this.intlCalendar, year)[month];
-    return entry ? entry.length : NaN;
+    checkMonth(year, month, this.monthsInYear(year));
+    return lunisolarYear(this.intlCalendar, year)[month].length;
   }
 
   /**
@@ -96,10 +100,16 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
    * @returns {object} {year, month, day} - with a 0-based month
    */
   convertFromGregorian(date) {
-    const valid = this.validateDate(date);
+    const valid = checkValid(this.validateDate(date));
     return this.fromDayNumber(
       gregorianToDay(valid.getFullYear(), valid.getMonth(), valid.getDate())
     );
+  }
+
+  /** Counts new moons. In all supported years they are within about a day of the mean. */
+  monthsBefore(year) {
+    const { start } = lunisolarYear(this.intlCalendar, year)[0];
+    return Math.round((start - NEW_YEAR_2000) / MEAN_MONTH);
   }
 
   fromDayNumber(dayNumber) {
@@ -116,17 +126,9 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
 
   // Months and days may overflow in both directions, as in `new Date()`.
   toDayNumber(year, month, day) {
-    let nativeYear = year;
-    let nativeMonth = month;
-    while (nativeMonth < 0) {
-      nativeYear -= 1;
-      nativeMonth += this.monthsInYear(nativeYear);
-    }
-    while (nativeMonth >= this.monthsInYear(nativeYear)) {
-      nativeMonth -= this.monthsInYear(nativeYear);
-      nativeYear += 1;
-    }
-    const { start } = lunisolarYear(this.intlCalendar, nativeYear)[nativeMonth];
+    checkDate(year, month, day);
+    const native = this.normalizeMonth(year, month);
+    const { start } = lunisolarYear(this.intlCalendar, native.year)[native.position];
     return start + day - 1;
   }
 

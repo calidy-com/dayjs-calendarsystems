@@ -29,6 +29,7 @@ import {
   julianToDay,
   nativeToDay,
 } from "../calendarUtils/dayNumbers";
+import { checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 
 // 1 Meskerem 1: 0008-08-27 Gregorian (29 August 8 CE in the Julian calendar).
@@ -102,10 +103,7 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month
    */
   daysInMonth(year, month) {
-    if (month < 0 || month > 12) {
-      throw new Error("Invalid month. Ethiopian calendar has months 0-12.");
-    }
-
+    checkMonth(year, month, ETHIOPIC.months);
     return ETHIOPIC.monthLength(year, month);
   }
 

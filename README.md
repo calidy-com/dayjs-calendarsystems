@@ -376,7 +376,8 @@ by their position. 2025 has a leap sixth month, so it has 13 months and the seve
 is at position 8 (`month()` 7). `format('MMMM')` names the leap month.
 
 The Korean calendar (Dangi) works the same way, with `DangiCalendarSystem`. Both need the
-ICU data of the runtime, which browsers and Node.js include; without it they throw.
+ICU data of the runtime, which browsers and Node.js include; without it they throw. They
+cover the Gregorian years 2 to 4000.
 
 **Key Features:**
 - 🌗 Lunisolar calendar (lunar months with solar year alignment)
@@ -541,6 +542,17 @@ const date = dayjs.utc('2024-03-20T20:45').toCalendarSystem('persian');
 date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
 date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 ```
+
+### Impossible Dates
+
+Values from users are safe to pass on. Fractions, `NaN`, infinite and huge numbers end at
+once, in an explicit error:
+
+- `add`, `subtract`, `set`, `startOf` and `endOf` give an invalid object, as in Day.js.
+  Check it with `isValid()`.
+- `dayjs.fromCalendarSystem()` and the methods of the calendar systems throw a `RangeError`.
+
+Days may overflow, as in `new Date()`: day 31 of a month of 30 days is the first of the next.
 
 ### Get Registered Calendar System
 
@@ -747,7 +759,8 @@ class MyCustomCalendarSystem extends CalendarSystemBase {
     return year % 4 === 0;
   }
 
-  // Optional: number of months in a year (default: 12)
+  // Optional: number of months in a year (default: 12). If it varies between years,
+  // also implement monthsBefore(year): the months between a fixed point and that year.
   monthsInYear(year) {
     return 12;
   }
@@ -847,6 +860,7 @@ function convertToPersian(date: Dayjs): Dayjs {
 | `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
 | In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year |
 | Chinese years were numbered from 2637 BCE (4722) and dates were approximate | Years are numbered by the Gregorian year in which they start (2025) and dates equal ICU |
+| Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
 | With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
 | `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |
 | `.locale()` changed the month names of the shared locale, also for Gregorian dates | It changes only the instance. Gregorian dates use the month names of Day.js |
