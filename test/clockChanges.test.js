@@ -131,3 +131,25 @@ test("the same with dayjs.tz(), whatever the zone of the process", () => {
   const date = dayjs.tz("1977-06-10T23:30", "Asia/Tehran").toCalendarSystem("persian");
   expect(date.startOf("year").format("YYYY-MM-DD HH:mm")).toBe("1356-01-01 00:00");
 });
+
+test("dayjs.tz(): a clock change of the process does not move the end of a month", () => {
+  setTimeZone("Pacific/Auckland");
+  const dayIn = (zone, date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(date.toDate());
+  ["Asia/Tehran", "America/Sao_Paulo", "America/Los_Angeles", "UTC"].forEach((zone) => {
+    range([2008, 0, 1], [2030, 0, 1]).filter((day) => [3, 8, 9].includes(day[1])).forEach((day) => {
+      const text = `${new Date(Date.UTC(...day)).toISOString().slice(0, 10)}T12:00`;
+      const date = dayjs.tz(text, zone);
+      // Day.js itself can be an hour off near a clock change of the process.
+      if (date.format("YYYY-MM-DDTHH:mm") !== text) return;
+      const end = date.toCalendarSystem("persian").endOf("day");
+      expect([zone, dayIn(zone, end)]).toEqual([zone, dayIn(zone, date)]);
+    });
+  });
+});
+
+test("dayjs.tz(): a day that ends at 23:00 in the zone", () => {
+  setTimeZone("UTC");
+  const end = dayjs.tz("1977-03-21T12:00", "Asia/Tehran").toCalendarSystem("persian").endOf("day");
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(end.toDate());
+  expect(day).toBe("1977-03-21");
+});

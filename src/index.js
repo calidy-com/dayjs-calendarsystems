@@ -126,6 +126,16 @@ export default (options, dayjsClass, dayjsFactory) => {
         : dayjsFactory
             .tz(date.toISOString().slice(0, -1), zone)
             .locale(instance.$L);
+      // If the clock skips 23:59, the day ends an hour earlier. Ask `Intl` for the day,
+      // because the hour that Day.js shows can be wrong near a clock change of the process.
+      if (
+        time === END_OF_DAY &&
+        plain.$H < 23 &&
+        +plain.toDate().toLocaleString("en", { timeZone: zone, day: "numeric" }) !==
+          date.getUTCDate()
+      ) {
+        plain = plain.subtract(1, "hour").tz(zone);
+      }
     } else {
       const date = new Date(instance.$d);
       if (instance.$u) {
@@ -133,17 +143,12 @@ export default (options, dayjsClass, dayjsFactory) => {
         date.setUTCHours(...time);
       } else {
         setLocal(date, [year, month, day], time);
+        // The same in the zone of the process: just before the next day starts.
+        if (time === END_OF_DAY && date.getHours() < 23) {
+          date.setTime(date.setHours(0, 0, 0, 0) - 1);
+        }
       }
       plain = Utils.w(date, instance);
-    }
-    if (time === END_OF_DAY) {
-      const target = new Date(0);
-      target.setUTCFullYear(year, month, day);
-      if (plain.$D !== target.getUTCDate()) {
-        // The day ends before 23:59, so its last moment is just before the next day.
-        return atGregorian(instance, { year, month, day: day + 1 }, START_OF_DAY)
-          .subtract(1, "millisecond");
-      }
     }
     return toNative(plain, instance.$C);
   };
@@ -410,8 +415,8 @@ export default (options, dayjsClass, dayjsFactory) => {
 
   const noDefaultCalendar = () => {
     throw new Error(
-      "There is no default calendar system since version 3: it was shared by " +
-        "all callers in the process. Call .toCalendarSystem(name) on the instance.",
+      "There is no default calendar system since version 3. " +
+        "Call .toCalendarSystem(name) on the instance.",
     );
   };
   dayjsFactory.toCalendarSystem = noDefaultCalendar;
