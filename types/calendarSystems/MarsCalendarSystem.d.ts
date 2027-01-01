@@ -10,17 +10,13 @@ import CalendarSystemBase from './CalendarSystemBase';
 /**
  * Mars Calendar System implementing the Darian calendar
  *
- * EXPERIMENTAL, with known inaccuracies: dates convert back to Gregorian 1 or 2
- * days early, and `startOf("month")` does not return day 1. See
- * https://github.com/calidy-com/dayjs-calendarsystems/issues/25
+ * A Mars date is the sol (solar day) at the prime meridian of Mars at noon of a
+ * day on Earth. One day of 37 has the same sol as the day before, and such a sol
+ * converts back to the first of the two.
  *
- * The Darian calendar is a proposed timekeeping system for Mars based on
- * the Martian sol (solar day) and vernal equinox year.
- *
- * Features:
  * - 24 months per year (alternating Latin/Sanskrit zodiac names)
  * - 668 or 669 sols per year
- * - Epoch: December 29, 1873
+ * - Year 0 starts in March 1609
  *
  * @example
  * ```typescript
@@ -31,8 +27,8 @@ import CalendarSystemBase from './CalendarSystemBase';
  * dayjs.extend(calendarSystems);
  * dayjs.registerCalendarSystem('mars', new MarsCalendarSystem());
  *
- * const marsDate = dayjs().toCalendarSystem('mars');
- * console.log(marsDate.format('YYYY-MM-DD')); // e.g., "0224-15-18"
+ * const marsDate = dayjs('2021-02-18').toCalendarSystem('mars');
+ * console.log(marsDate.format('YYYY-MM-DD')); // "0219-01-13"
  * ```
  */
 export default class MarsCalendarSystem extends CalendarSystemBase {
@@ -51,7 +47,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
   /**
    * Convert Julian Day to Mars Sol Date (MSD)
    *
-   * MSD is the number of sols since the Mars epoch (Dec 29, 1873)
+   * MSD is the number of sols since December 29, 1873. NASA uses it.
    *
    * @param julianDay - Julian Day Number
    * @returns Mars Sol Date
@@ -74,10 +70,10 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * - Years divisible by 10 are leap years
    * - EXCEPT years divisible by 100 (unless also divisible by 500)
    *
-   * @param year - Mars year (null to use current instance year)
+   * @param year - Mars year
    * @returns True if leap year
    */
-  isLeapYear(year?: number | null): boolean;
+  isLeapYear(year: number): boolean;
 
   /**
    * Get the number of sols in a Mars year
@@ -111,7 +107,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
   /**
    * Convert Darian calendar date to Mars Sol Date
    *
-   * @param year - Mars year (0-based from epoch)
+   * @param year - Mars year
    * @param month - Month (0-based, 0 = Sagittarius)
    * @param day - Day of month (1-based)
    * @returns Mars Sol Date
@@ -119,7 +115,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
   darianToMSD(year: number, month: number, day: number): number;
 
   /**
-   * Convert from Gregorian date to Mars Darian calendar
+   * Convert from Gregorian date to Mars Darian calendar. The time of day does not count.
    *
    * @param date - JavaScript Date object or compatible value
    * @returns Mars calendar date with 0-based month
@@ -136,20 +132,12 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @param year - Mars year
    * @param month - Month (0-based)
    * @param day - Day of month (1-based)
-   * @param hour - Hour (0-23, default: 0)
-   * @param minute - Minute (0-59, default: 0)
-   * @param second - Second (0-59, default: 0)
-   * @param millisecond - Millisecond (0-999, default: 0)
-   * @returns Gregorian date with 0-based month
+   * @returns The first Gregorian date with this sol, with 0-based month
    */
   convertToGregorian(
     year: number,
     month: number,
-    day: number,
-    hour?: number,
-    minute?: number,
-    second?: number,
-    millisecond?: number
+    day: number
   ): {
     year: number;
     month: number;
@@ -196,17 +184,18 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
   getLocalizedMonthName(monthIndex: number): string;
 
   /**
-   * Get locale override configuration for dayjs
+   * Name of a sol in the week of Mars, which starts again every month.
+   * `day()` and `format("dddd")` are about the week on Earth.
    *
-   * @param locale - Locale code
-   * @returns Locale configuration object with Mars-specific settings
+   * @param day - Day of month (1-based)
+   * @returns Name of the sol, such as "Sol Solis"
    */
-  localeOverride(locale: string): {
+  weekdayName(day: number): string;
+
+  /** Month names, the same in every locale. */
+  localeOverride(locale?: string): {
     gregorianMonths: string[];
     months: string[];
     monthsShort: string[];
-    weekdays: string[];
-    weekdaysShort: string[];
-    weekdaysMin: string[];
   };
 }

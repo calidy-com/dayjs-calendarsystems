@@ -56,16 +56,9 @@ describe("Mars Calendar System Integration", () => {
 
   describe("Cross-Calendar Conversions", () => {
     test("should convert from Gregorian to Mars and back", () => {
-      const gregorianDate = dayjs("2024-01-15");
-      const marsDate = gregorianDate.toCalendarSystem("mars");
-      const backToGregorian = marsDate.toCalendarSystem("gregory");
-
-      // Year should match exactly
-      expect(backToGregorian.$y).toBe(2024);
-      // Month should be very close (within 1 month due to calendar differences)
-      expect(Math.abs(backToGregorian.$M - 0)).toBeLessThanOrEqual(1);
-      // Day might differ by a few days due to calendar system differences
-      expect(Math.abs(backToGregorian.$D - 15)).toBeLessThanOrEqual(3);
+      const date = dayjs("2024-01-15T13:14:15");
+      const back = date.toCalendarSystem("mars").toCalendarSystem("gregory");
+      expect(back.format()).toBe(date.format());
     });
 
     test("should convert from Persian to Mars", () => {
@@ -98,10 +91,7 @@ describe("Mars Calendar System Integration", () => {
         .toCalendarSystem("hijri")
         .toCalendarSystem("gregory");
 
-      // Should end up close to where we started
-      expect(result.$y).toBe(2024);
-      expect(Math.abs(result.$M - 5)).toBeLessThanOrEqual(1); // June is month 5
-      expect(Math.abs(result.$D - 15)).toBeLessThanOrEqual(5);
+      expect(result.format("YYYY-MM-DD")).toBe("2024-06-15");
     });
   });
 
@@ -146,22 +136,14 @@ describe("Mars Calendar System Integration", () => {
   });
 
   describe("Epoch and Historical Dates", () => {
-    test("should handle Mars epoch date (Dec 29, 1873)", () => {
-      const epochDate = dayjs("1873-12-29");
-      const marsDate = epochDate.toCalendarSystem("mars");
-
-      // Should be very close to Mars year 0
-      expect(marsDate.$y).toBeLessThanOrEqual(1);
-      expect(marsDate.$y).toBeGreaterThanOrEqual(-1);
+    test("should handle the epoch, 12 March 1609", () => {
+      const marsDate = dayjs(new Date(1609, 2, 12)).toCalendarSystem("mars");
+      expect([marsDate.year(), marsDate.month(), marsDate.date()]).toEqual([0, 0, 1]);
     });
 
     test("should handle dates before Mars epoch", () => {
-      const beforeEpoch = dayjs("1800-01-01");
-      const marsDate = beforeEpoch.toCalendarSystem("mars");
-
-      // Should handle gracefully (might be negative year)
-      expect(marsDate.$C).toBe("mars");
-      expect(typeof marsDate.$y).toBe("number");
+      const marsDate = dayjs(new Date(1609, 2, 11)).toCalendarSystem("mars");
+      expect([marsDate.year(), marsDate.month(), marsDate.date()]).toEqual([-1, 23, 28]);
     });
 
     test("should handle far future dates", () => {
@@ -281,14 +263,15 @@ describe("Mars Calendar System Integration", () => {
   });
 
   describe("Realistic Mars Mission Scenarios", () => {
-    test("should calculate sols since Mars landing (Perseverance: Feb 18, 2021)", () => {
-      const landingDate = dayjs("2021-02-18").toCalendarSystem("mars");
-      const today = dayjs().toCalendarSystem("mars");
+    test("should count sols and days between two dates", () => {
+      const calendar = dayjs.getRegisteredCalendarSystem("mars");
+      const toSol = (date) => calendar.darianToMSD(date.year(), date.month(), date.date());
+      const landing = dayjs("2012-08-06").toCalendarSystem("mars");
+      const later = dayjs("2021-02-18").toCalendarSystem("mars");
 
-      // Should be able to calculate difference
-      const diffInSols = today.diff(landingDate, "day");
-      expect(diffInSols).toBeGreaterThan(0);
-      expect(diffInSols).toBeGreaterThan(1000); // More than 1000 sols have passed
+      // The Mars Sol Dates of Curiosity and Perseverance are 49269 and 52304.
+      expect(toSol(later) - toSol(landing)).toBe(52304 - 49269);
+      expect(later.diff(landing, "day")).toBe(dayjs("2021-02-18").diff("2012-08-06", "day"));
     });
 
     test("should convert multiple Mars mission dates", () => {
@@ -311,11 +294,8 @@ describe("Mars Calendar System Integration", () => {
     test("should calculate Mars year for future mission (2030)", () => {
       const futureMission = dayjs("2030-06-01").toCalendarSystem("mars");
 
-      // Mars epoch is Dec 29, 1873
-      // 2030 - 1873 = 157 Earth years
-      // 157 / 1.88 ≈ 83 Mars years
-      expect(futureMission.$y).toBeGreaterThan(82);
-      expect(futureMission.$y).toBeLessThan(85);
+      // (2030 - 1609) / 1.88 = 224
+      expect(futureMission.year()).toBe(223);
     });
   });
 });

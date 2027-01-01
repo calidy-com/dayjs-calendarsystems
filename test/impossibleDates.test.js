@@ -129,10 +129,7 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
       const far = date.add(n, "month");
       if (far.isValid()) {
         expect([n, far.diff(date, "month")]).toEqual([n, n]);
-        // A Mars date converts back 1 or 2 days early, and this converts twice.
-        const days = Math.abs(far.subtract(n, "month").diff(date, "day", true));
-        expect([n, days]).toEqual([n, name === "mars" ? expect.any(Number) : 0]);
-        expect(days).toBeLessThanOrEqual(4);
+        expect([n, far.subtract(n, "month").diff(date, "day", true)]).toEqual([n, 0]);
       } else {
         expect(Math.abs(n)).toBeGreaterThan(fromIntl ? 20000 : 100000);
       }
@@ -157,7 +154,7 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
       const date = dayjs.utc(time).startOf("day");
       const native = date.toCalendarSystem(name);
       expect(Number.isInteger(native.year())).toBe(true);
-      expect(Math.abs(native.date(native.date()).diff(date, "day"))).toBeLessThanOrEqual(name === "mars" ? 1 : 0);
+      expect(native.date(native.date()).diff(date, "day")).toBe(0);
     });
   });
 

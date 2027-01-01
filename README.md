@@ -97,7 +97,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Chinese** 🇨🇳 | East Asia (~1.5B) | ✅ Production | `ChineseCalendarSystem` |
 | **Korean** (Dangi) 🇰🇷 | Korea | ✅ Production | `DangiCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
-| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ⚠️ Experimental — known inaccuracies | `MarsCalendarSystem` |
+| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ✅ Production | `MarsCalendarSystem` |
 | **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
 
 **Total reach: 3.5+ billion potential users worldwide!**
@@ -432,39 +432,23 @@ console.log(amazighDate.format('YYYY-MM-DD')); // e.g., "2974-03-15"
 
 ### 7. Mars Calendar (Darian)
 
-> ⚠️ **Experimental — known inaccuracies.** Mars dates convert back to Earth dates 1 or 2 days
-> early, and `startOf('month')` does not return day 1. Do not use it where dates must be right.
-> See [issue #25](https://github.com/calidy-com/dayjs-calendarsystems/issues/25).
-
-The Darian calendar is designed for Mars timekeeping.
+The Darian calendar is a proposal for dates on Mars. The Mars date of a day on Earth is the sol
+(solar day) at the prime meridian of Mars at noon of that day.
 
 ```javascript
 import MarsCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/MarsCalendarSystem';
 
 dayjs.registerCalendarSystem('mars', new MarsCalendarSystem());
 
-const marsDate = dayjs().toCalendarSystem('mars');
-console.log(marsDate.format('YYYY-MM-DD')); // e.g., "0224-15-18"
-
-// Calculate sols since Perseverance landing
+// The day on which Perseverance landed
 const landing = dayjs('2021-02-18').toCalendarSystem('mars');
-const today = dayjs().toCalendarSystem('mars');
-const solsSince = today.diff(landing, 'day');
-console.log(`Sols since landing: ${solsSince}`);
+console.log(landing.format('D MMMM YYYY')); // "13 Sagittarius 0219"
 ```
 
-**Key Features:**
-- 🔴 24 months with Latin/Sanskrit zodiac names
-- ⏱️ 668-669 sols per year (1 sol = 24h 39m 35s)
-- 🚀 Epoch: December 29, 1873
-- 📊 Leap year logic for Mars orbital mechanics
-- 🌌 Mars Sol Date (MSD) system
-
-**Common Use Cases:**
-- Mars mission planning
-- Space exploration apps
-- Educational astronomy tools
-- Sci-fi applications
+- 24 months of 27 or 28 sols, and 668 or 669 sols per year. Year 0 starts in March 1609
+- A sol is 40 minutes longer than a day, so one day of 37 has the same date as the day before
+- `day` and `week` are units of Earth, `month` and `year` are units of Mars
+- Checked against 43 published dates of Mars missions
 
 **📖 [Complete Mars Calendar Documentation](MARS_CALENDAR.md)**
 
@@ -955,6 +939,7 @@ results on purpose. Check these points before you update:
 | Chinese years were numbered from 2637 BCE (4662) and dates were approximate | Years are numbered by the Gregorian year in which they start (2025) and dates equal ICU. The cyclic name is available: `dayjs.getRegisteredCalendarSystem('chinese').getSexagenaryCycle(2025).cycleName` is `Yǐ-Sì` |
 | Chinese months were numbered 1 to 12 | By position, so after a leap month the numbers move by one, and a year can have 13 |
 | Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
+| Mars years were counted from 1873 (2024 was 79), and dates converted back one or two days early | They are counted from 1609, as in the Darian calendar since 2002 (2024 is 220), and convert back to the same date. `dddd` is the weekday on Earth |
 | In TypeScript, `CalendarSystemBase` was a named export, which the JavaScript did not have | `import CalendarSystemBase from '…/calendarSystems/CalendarSystemBase'` |
 | With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
 | `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |

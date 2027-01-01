@@ -7,35 +7,34 @@
  * @author Calidy.com, Amir Moradi (https://calidy.com/)
  * @description Implementation of the Darian Calendar for Mars
  *
- * EXPERIMENTAL, with known inaccuracies: dates convert back to Gregorian 1 or 2
- * days early, and startOf("month") does not return day 1. See
- * https://github.com/calidy-com/dayjs-calendarsystems/issues/25
+ * The Darian calendar is a proposed calendar for Mars, created by aerospace
+ * engineer Thomas Gangale in 1985. It counts Martian solar days (sols) in Martian
+ * years that start close to the northward equinox.
  *
- * The Darian calendar is a proposed timekeeping system for Mars, created by
- * aerospace engineer Thomas Gangale in 1985. It's based on the Martian sol
- * (solar day) and the Martian vernal equinox year.
+ * - 1 sol = 24h 39m 35.244s = 1.0274912517 Earth days
+ * - 24 months per year. Every 6th month has 27 sols, the others have 28. The last
+ *   month of a leap year has 28.
+ * - Year 0 starts in the evening of 11 March 1609, UTC. It is the year of the first observations of Mars with
+ *   a telescope (the "Telescopic Epoch" of 2002)
  *
- * Key Facts:
- * - 1 sol (Martian day) = 24h 39m 35.244s Earth time = 88,775.244 seconds
- * - 1 Mars year = 668.5907 sols = 686.9711 Earth days
- * - 24 months per year, alternating Latin/Sanskrit zodiac constellation names
- * - Most months have 28 sols, four months have 27 sols (or 28 in leap year)
- * - Epoch: December 29, 1873 at 12:09 UTC (Martian year 0, sol 0)
+ * A Mars date belongs to a day on Earth: it is the sol at Airy (the prime meridian of
+ * Mars) at noon of that day, Terrestrial Time, which is about a minute before noon
+ * UTC. A sol is longer than a day. So every sol has a day, and one day of 37 has the
+ * same sol as the day before. Such a sol converts back to the first of its two days.
  *
  * References:
+ * - Allison, M. and McEwen, M. (2000), the Mars Sol Date. NASA Mars24 uses it.
+ * - Gangale, T. (2006), "The Architecture of Time, Part 2: The Darian System for Mars"
  * - https://en.wikipedia.org/wiki/Darian_calendar
- * - https://en.wikipedia.org/wiki/Timekeeping_on_Mars
- * - Gangale, T. (2006). "The Architecture of Time, Part 2: The Darian System for Mars"
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
+import { dayToGregorian, gregorianToDay } from "../calendarUtils/dayNumbers";
 import {
   checkDate,
-  checkGregorian,
   checkMonth,
   checkValid,
 } from "../calendarUtils/guards";
-import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
 
 // Constants for Mars timekeeping
 const SECONDS_PER_SOL = 88775.244; // 24h 39m 35.244s
@@ -46,6 +45,12 @@ const EARTH_DAYS_PER_SOL = 1.0274912517;
 const MSD_JULIAN_OFFSET = 2451549.5;
 const MSD_BASE_OFFSET = 44796.0;
 const MSD_CORRECTION = 0.0009626;
+
+// Mars Sol Date of 1 Sagittarius 0
+const DARIAN_EPOCH = -94129;
+
+// A Julian Day starts at noon, so a whole number is the noon of a day.
+const JULIAN_DAY_OF_1970 = 2440588;
 
 // Month definitions for the Darian calendar
 // Alternates between Latin and Sanskrit names of zodiac constellations
@@ -64,6 +69,11 @@ const MONTH_NAMES_LATIN = [
   "Scorpius", "Vrishika"
 ];
 
+// The week of 7 sols. The last one is left out in a month of 27.
+const SOL_NAMES = [
+  "Sol Solis", "Sol Lunae", "Sol Martis", "Sol Mercurii", "Sol Jovis", "Sol Veneris", "Sol Saturni"
+];
+
 // Number of sols in each month (0-indexed)
 // Months 5, 11, 17, 23 (6th, 12th, 18th, 24th) have 27 sols
 // Month 23 (Vrishika) has 28 sols in leap years
@@ -77,7 +87,6 @@ const SOLS_PER_MONTH = [
 export default class MarsCalendarSystem extends CalendarSystemBase {
   constructor(locale = "en") {
     super();
-    this.firstDayOfWeek = 0; // Mars week starts on Sol Solis (Sunday equivalent)
     this.locale = locale;
     this.intlCalendar = "gregory"; // No Intl support for Mars calendar yet
     this.firstMonthNameEnglish = "Sagittarius";
@@ -116,26 +125,17 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * - OR years divisible by 10 are leap years
    * - EXCEPT years divisible by 100 (unless also divisible by 500)
    *
-   * @param {number} year - Mars year (0-based from epoch)
+   * @param {number} year - Mars year. The rules go on before year 0.
    * @returns {boolean} True if leap year
    */
-  isLeapYear(year = null) {
-    if (year === null) {
-      year = this.$y;
-    }
-
-    // Year 0 and negative years handling
-    if (year < 0) {
-      return false; // Before epoch, no leap years defined
-    }
-
+  isLeapYear(year) {
     // Check exception: divisible by 100 but not 500
     if (year % 100 === 0 && year % 500 !== 0) {
       return false;
     }
 
     // Odd-numbered years OR divisible by 10
-    return (year % 2 === 1) || (year % 10 === 0);
+    return year % 2 !== 0 || year % 10 === 0;
   }
 
   monthsInYear() {
@@ -154,8 +154,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
 
   /** Number of sols between the epoch and the start of a Mars year. */
   solsBefore(year) {
-    if (year <= 0) return 668 * year; // no leap years before the epoch
-    const multiplesOf = (n) => Math.ceil(year / n); // in 0 … year - 1
+    const multiplesOf = (n) => Math.ceil(year / n); // from 0 to year - 1
     return (
       668 * year +
       Math.floor(year / 2) + // odd years
@@ -191,14 +190,13 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     if (!(Math.abs(msd) <= 2e8)) throw new RangeError(`Invalid Mars Sol Date: ${msd}`);
 
     // Estimate the year from its mean length, then correct the estimate
-    const remainingSols = Math.floor(msd);
-    let year = Math.floor(remainingSols / (msd < 0 ? 668 : 668.592));
-    while (this.solsBefore(year) > remainingSols) year -= 1;
-    while (this.solsBefore(year + 1) <= remainingSols) year += 1;
-    const solsInPreviousYears = this.solsBefore(year);
+    const sols = Math.floor(msd) - DARIAN_EPOCH;
+    let year = Math.floor(sols / 668.592);
+    while (this.solsBefore(year) > sols) year -= 1;
+    while (this.solsBefore(year + 1) <= sols) year += 1;
 
     // Calculate remaining sols in current year
-    const solsInCurrentYear = remainingSols - solsInPreviousYears;
+    const solsInCurrentYear = sols - this.solsBefore(year);
 
     // Find month and day
     let month = 0;
@@ -228,12 +226,12 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @param {number} year - Mars year (0-based from epoch)
    * @param {number} month - Month (0-based)
    * @param {number} day - Day of month (1-based)
-   * @returns {number} Mars Sol Date
+   * @returns {number} Mars Sol Date at which the sol starts
    */
   darianToMSD(year, month, day) {
     checkMonth(year, month, this.monthsInYear(year));
     checkDate(year, month, day);
-    let msd = this.solsBefore(year);
+    let msd = DARIAN_EPOCH + this.solsBefore(year);
 
     // Add sols from previous months in current year
     for (let m = 0; m < month; m++) {
@@ -246,32 +244,24 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     return msd;
   }
 
+  /** Mars Sol Date of the sol at noon of a day, as a whole number. */
+  solOfDay(dayNumber) {
+    return Math.floor(this.julianDayToMSD(dayNumber + JULIAN_DAY_OF_1970));
+  }
+
   /**
    * Convert from Gregorian date to Mars Darian calendar
    *
-   * @param {Date} date - JavaScript Date object
+   * @param {Date} date - JavaScript Date object. Its time of day does not count.
    * @returns {object} {year, month, day} - Mars calendar date
    */
   convertFromGregorian(date) {
     date = checkValid(this.validateDate(date));
-
-    // Convert to Julian Day
-    const julianDay = CalendarUtils.gregorian_to_jd(
-      date.getFullYear(),
-      date.getMonth() + 1,
-      date.getDate()
-    ) +
-    Math.floor(
-      date.getSeconds() +
-        60 * (date.getMinutes() + 60 * date.getHours()) +
-        0.5
-    ) / 86400.0 - 0.5;
-
-    // Convert Julian Day to Mars Sol Date
-    const msd = this.julianDayToMSD(julianDay);
-
-    // Convert MSD to Darian calendar
-    return this.msdToDarian(msd);
+    return this.msdToDarian(
+      this.solOfDay(
+        gregorianToDay(date.getFullYear(), date.getMonth(), date.getDate())
+      )
+    );
   }
 
   /**
@@ -280,39 +270,14 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @param {number} year - Mars year
    * @param {number} month - Month (0-based)
    * @param {number} day - Day of month (1-based)
-   * @param {number} hour - Hour (0-23)
-   * @param {number} minute - Minute (0-59)
-   * @param {number} second - Second (0-59)
-   * @param {number} millisecond - Millisecond (0-999)
-   * @returns {object} {year, month, day} - Gregorian date
+   * @returns {object} {year, month, day} - The first Gregorian date with this sol
    */
-  convertToGregorian(
-    year,
-    month,
-    day,
-    hour = 0,
-    minute = 0,
-    second = 0,
-    millisecond = 0
-  ) {
-    // Convert Darian date to MSD
-    const msd = this.darianToMSD(year, month, day);
-
-    // Add time component (fraction of sol)
-    const timeInSeconds = second + 60 * (minute + 60 * hour);
-    const fractionalSol = timeInSeconds / SECONDS_PER_SOL;
-
-    // Convert MSD to Julian Day
-    const julianDay = this.msdToJulianDay(msd + fractionalSol);
-
-    // Convert Julian Day to Gregorian
-    const gregorianArray = CalendarUtils.jd_to_gregorian(julianDay);
-
-    return checkGregorian({
-      year: gregorianArray[0],
-      month: gregorianArray[1] - 1, // Convert to 0-based
-      day: gregorianArray[2]
-    });
+  convertToGregorian(year, month, day) {
+    const sol = this.darianToMSD(year, month, day);
+    let dayNumber = Math.round(this.msdToJulianDay(sol)) - JULIAN_DAY_OF_1970;
+    // The sol starts less than half a day before or after that noon.
+    if (this.solOfDay(dayNumber) < sol) dayNumber += 1;
+    return dayToGregorian(dayNumber);
   }
 
   /**
@@ -356,27 +321,24 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
   }
 
   /**
-   * Get locale override for dayjs
+   * Name of a sol in the week of Mars, which starts again every month. `day()` and
+   * `format("dddd")` of an instance are about the week on Earth.
    *
-   * @param {string} locale - Locale code
-   * @returns {object} Locale configuration object
+   * @param {number} day - Day of month (1-based)
+   * @returns {string} Name of the sol, such as "Sol Solis"
    */
-  localeOverride(locale) {
+  weekdayName(day) {
+    checkDate(0, 0, day);
+    return SOL_NAMES[(day - 1) % 7];
+  }
+
+  /** Month names. They are the same in every locale. */
+  localeOverride() {
+    const months = this.monthNames();
     return {
-      gregorianMonths: this.monthNames(),
-      months: this.monthNames(),
-      monthsShort: this.monthNames().map((month) => month.substring(0, 4)),
-      weekdays: [
-        "Sol Solis",    // Sunday equivalent
-        "Sol Lunae",    // Monday equivalent
-        "Sol Martis",   // Tuesday equivalent (Mars day!)
-        "Sol Mercurii", // Wednesday equivalent
-        "Sol Jovis",    // Thursday equivalent
-        "Sol Veneris",  // Friday equivalent
-        "Sol Saturni"   // Saturday equivalent
-      ],
-      weekdaysShort: ["Sol", "Lun", "Mar", "Mer", "Jov", "Ven", "Sat"],
-      weekdaysMin: ["So", "Lu", "Ma", "Me", "Jo", "Ve", "Sa"]
+      gregorianMonths: months,
+      months,
+      monthsShort: months.map((month) => month.substring(0, 4)),
     };
   }
 }
