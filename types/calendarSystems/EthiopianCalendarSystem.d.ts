@@ -1,4 +1,4 @@
-import { CalendarSystemBase } from './CalendarSystemBase';
+import CalendarSystemBase from './CalendarSystemBase';
 
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
@@ -16,6 +16,6 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
     convertToJulian(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): number;
     isLeapYear(year?: number | null): boolean;
     daysInMonth(year: number, month: number): number;
-    monthNames(locale: string, calendar: string, firstMonthName: string): string[];
+    monthNames(locale?: string, calendar?: string, firstMonthName?: string): string[];
     getLocalizedMonthName(monthIndex: number): string;
 }

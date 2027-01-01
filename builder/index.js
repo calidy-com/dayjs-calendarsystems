@@ -8,8 +8,6 @@ const { ncp } = require('ncp')
 const { promisify } = util
 
 const promisifyReadDir = promisify(fs.readdir)
-const promisifyReadFile = promisify(fs.readFile)
-const promisifyWriteFile = promisify(fs.writeFile)
 
 const formatName = n => n.replace(/\.js/, '').replace('-', '_')
 

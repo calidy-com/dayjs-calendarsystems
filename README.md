@@ -95,6 +95,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Hebrew** (Jewish) 🕎 | Jewish communities (~15M) | ✅ Production | `HebrewCalendarSystem` |
 | **Ethiopian** 🇪🇹 | Ethiopia, Eritrea (~120M) | ✅ Production | `EthiopianCalendarSystem` |
 | **Chinese** 🇨🇳 | East Asia (~1.5B) | ✅ Production | `ChineseCalendarSystem` |
+| **Korean** (Dangi) 🇰🇷 | Korea | ✅ Production | `DangiCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
 | **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ⚠️ Experimental — known inaccuracies | `MarsCalendarSystem` |
 | **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
@@ -106,7 +107,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 ## ✨ Features
 
 ### Core Features
-- ✅ **8 calendar systems** (7 implemented + 1 in development)
+- ✅ **9 calendar systems** (8 implemented + 1 in development)
 - ✅ **Full Day.js API compatibility** - use all methods you know and love
 - ✅ **Bidirectional conversions** - convert between any calendar systems
 - ✅ **TypeScript support** with complete type definitions
@@ -215,15 +216,22 @@ calendars.forEach(({ name, system }) => {
 
 ### Accuracy
 
-The Hijri (Umm al-Qura), Persian, Hebrew and Ethiopian calendars are checked against
+The Hijri (Umm al-Qura), Persian, Hebrew, Ethiopian, Chinese and Korean calendars are checked against
 [ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
 day from 1900 to 2100, and for Hijri every day of AH 1300–1600. Conversions do not
-need `Intl`, so they give the same dates in runtimes without full ICU data.
+need `Intl`, so they give the same dates in runtimes without full ICU data, except for the
+Chinese and Korean calendars, which read their months from it.
 
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
-npm run build && npm run crosscheck   # built package, in five time zones, with counts
+npm run build && npm run crosscheck   # built package, in eight time zones, with counts
+npm run test:matrix                   # clock changes, in 36 pairs of time zones
 ```
+
+`npm test` checks 1 of 397 instants near clock changes. CI checks all of them, in 36 pairs
+of time zones and with two versions of Day.js (`MATRIX_EVERY=1 npm run test:matrix`). What
+Day.js itself gets wrong there is listed in `scripts/icu-crosscheck/dayjsDefects.json`; one
+case more or less fails the test.
 
 ---
 
@@ -357,17 +365,25 @@ import ChineseCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems
 dayjs.registerCalendarSystem('chinese', new ChineseCalendarSystem());
 
 const chineseDate = dayjs().toCalendarSystem('chinese');
-console.log(chineseDate.format('YYYY-MM-DD')); // e.g., "4722-10-15"
+console.log(chineseDate.format('YYYY-MM-DD')); // e.g., "2025-11-15"
 
 // Get zodiac animal
 const calendar = new ChineseCalendarSystem();
-const zodiac = calendar.getZodiacAnimal(4722);
+const zodiac = calendar.getZodiacAnimal(2025);
 console.log(`Zodiac: ${zodiac}`); // e.g., "Snake"
 
 // Get sexagenary cycle
-const cycle = calendar.getSexagenaryCycle(4722);
+const cycle = calendar.getSexagenaryCycle(2025);
 console.log(`Cycle: ${cycle.cycleName}`); // e.g., "Yǐ-Sì"
 ```
+
+Years are numbered by the Gregorian year in which they start, as in `Intl`, and months
+by their position. 2025 has a leap sixth month, so it has 13 months and the seventh month
+is at position 8 (`month()` 7). `format('MMMM')` names the leap month.
+
+The Korean calendar (Dangi) works the same way, with `DangiCalendarSystem`. Both need the
+ICU data of the runtime, which browsers and Node.js include; without it they throw. They
+cover the Gregorian years 2 to 4000.
 
 **Key Features:**
 - 🌗 Lunisolar calendar (lunar months with solar year alignment)
@@ -516,19 +532,89 @@ dayjs.fromCalendarSystem('persian', 1403, 1, 1, 14, 30);
 dayjs.fromCalendarSystem('persian', '1403', '01', '01');
 ```
 
-### Set Default Calendar System
+### One Calendar per Instance
+
+A calendar belongs to one Day.js instance. Every other Day.js object, in your code or
+in a library that shares your copy of Day.js, behaves as if the plugin were not there:
+the plugin adds methods to Day.js but replaces none, and never changes a locale.
+
+There is no default calendar, because it would be shared by everything in the process,
+for example by all users of a server. Keep the calendar with the user instead:
 
 ```javascript
-// Set a default calendar system for all new Day.js instances
-dayjs.toCalendarSystem('persian');
-
-// Now all dayjs() calls will use Persian calendar by default
-const now = dayjs();
-console.log(now.format('YYYY-MM-DD')); // Persian date
-
-// You can still convert to other systems
-const gregorian = now.toCalendarSystem('gregory');
+const forUser = (user, date) =>
+  dayjs(date).toCalendarSystem(user.calendar).tz(user.timeZone).locale(user.locale);
 ```
+
+### Time Zones
+
+With the `utc` and `timezone` plugins, in any order, the native date is the date in the
+zone of the instance:
+
+```javascript
+const date = dayjs.utc('2024-03-20T20:45').toCalendarSystem('persian');
+date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
+date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
+```
+
+The plugin changes the calendar and never the time: however Day.js made an object,
+`date.toCalendarSystem(name)` shows the same time of day and the same civil day as `date`.
+Its `valueOf()` and `toISOString()` return what those of `date` return.
+
+For exact arithmetic in a time zone, choose the calendar first, then the zone, then
+calculate. The result does not depend on the time zone of the server:
+
+```javascript
+dayjs(date).toCalendarSystem('persian').tz('America/New_York').add(5, 'month');   // exact
+dayjs(date).tz('America/New_York').add(5, 'month').toCalendarSystem('persian');   // as Day.js
+```
+
+In the second line Day.js calculates. It keeps the offset from before a clock change, so the
+time of day is right but the instant can be an hour off. For 10 January 2025 at 12:00 in New
+York, both lines show 12:00, but Day.js prints `12:00 -05:00` in June, when New York is at
+-04:00. If you go on from there:
+
+| | `.add(1, 'day')` | `.add(1, 'hour')` |
+|---|---|---|
+| Day.js | 12:00 -05:00 | 13:00 -05:00 |
+| The object with a calendar | 12:00 -04:00 | 14:00 -04:00, the same instant |
+
+Days count from the time shown, and hours from the instant. That instant is 13:00 on the
+clocks of New York, so an hour later they show 14:00.
+
+Close to clock changes of the server, `.tz(zone)` of Day.js can also show or report another
+hour, and the calendar then does the same. With the server in London:
+
+| | Day.js and the calendar | Right |
+|---|---|---|
+| `dayjs('2024-03-30T21:45Z').tz('Asia/Tehran')` shows | 02:15 | 01:15 |
+| `dayjs('2023-10-29T01:00Z').tz('UTC').toISOString()`, before Day.js 1.11.22 | 02:00Z | 01:00Z |
+
+For dates since 1970, servers that run in UTC do not have this problem.
+
+Comparisons without a unit (`isSame(date)`, `isBefore(date)`) compare instants, whatever the
+calendar. With a unit, they use the units of the calendar: `isSame(date, 'month')` means the
+same Persian month.
+
+When clocks change in the zone of the instance:
+
+- Of a time that the clock shows twice, the first is taken, as in `Date`, and the last for
+  the end of a day or a longer unit. `startOf` and `endOf` of an hour or less, and `set` of a
+  minute or less, stay in the same one.
+- A time that the clock skips moves forward. The end of a day moves back, to stay on the day.
+- Old offsets have seconds (Tehran was at +03:25:44 until 1935). Times and instants are
+  exact; only `format('Z')` is rounded to the minute.
+
+### Impossible Dates
+
+Values from users are safe to pass on. Whole numbers can be text (`"1403"`). Fractions, `NaN`, infinite and huge numbers end at
+once, in an explicit error:
+
+- `add`, `subtract`, `set`, `startOf` and `endOf` give an invalid object, as in Day.js.
+  Check it with `isValid()`.
+- `dayjs.fromCalendarSystem()` and the methods of the calendar systems throw a `RangeError`.
+
+Days may overflow, as in `new Date()`: day 31 of a month of 30 days is the first of the next.
 
 ### Get Registered Calendar System
 
@@ -577,6 +663,27 @@ persianDate.daysInMonth();
 // Compare
 persianDate.diff(otherDate, 'day');
 persianDate.diff(otherDate, 'month');
+```
+
+Months and years are native ones:
+
+- `add` and `set` keep the day of the month, or take the last day of a shorter month.
+- `month()` is 0-based. Hebrew months count from Nisan, so the Hebrew year starts with
+  month 6 (Tishri); `startOf('year')` is 1 Tishri.
+- Weeks start on the `weekStart` of the locale, as in Day.js.
+
+**Limit of `diff`:** the object on the left must have the calendar if you count months or
+years. Day.js compares month numbers, and the plugin does not change Day.js. A date without
+a calendar therefore gives a wrong number, without an error, when the other date has one:
+
+```javascript
+const from = dayjs('2024-01-01');
+const to = dayjs('2025-01-01').toCalendarSystem('persian');
+
+from.diff(to, 'month');                              // ❌ meaningless
+from.toCalendarSystem('persian').diff(to, 'month');  // ✅ Persian months
+from.diff(to.toCalendarSystem(), 'month');           // ✅ Gregorian months
+from.diff(to, 'day');                                // ✅ weeks, days and shorter are always right
 ```
 
 ---
@@ -673,14 +780,12 @@ console.log(hijriDate.format('MMMM')); // Month name in Arabic
 
 ## 🛠️ Creating Custom Calendar Systems
 
-You can easily create your own calendar system by implementing the `CalendarSystemBase` interface:
+Extend `CalendarSystemBase` with the two conversions and the month names:
 
 ```javascript
-class MyCustomCalendarSystem {
-  constructor() {
-    this.name = 'my-custom-calendar';
-  }
+import CalendarSystemBase from '@calidy/dayjs-calendarsystems/calendarSystems/CalendarSystemBase';
 
+class MyCustomCalendarSystem extends CalendarSystemBase {
   /**
    * Convert from your calendar system to Gregorian
    * @param {number} year - Year in your calendar
@@ -717,7 +822,7 @@ class MyCustomCalendarSystem {
     };
   }
 
-  // Optional: Provide month names
+  /** @returns {string[]} */
   monthNames() {
     return [
       'Month1', 'Month2', 'Month3', 'Month4',
@@ -726,15 +831,30 @@ class MyCustomCalendarSystem {
     ];
   }
 
-  // Optional: Provide weekday names
-  weekdays() {
-    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  /**
+   * Optional: used by isLeapYear()
+   * @param {number} year
+   */
+  isLeapYear(year) {
+    return year % 4 === 0;
   }
 
-  // Optional: Custom leap year logic
-  isLeapYear(year) {
-    // Your leap year logic
-    return year % 4 === 0;
+  /**
+   * Optional: number of months in a year (default: 12). If it varies between years,
+   * also implement monthsBefore(year): the months between a fixed point and that year.
+   * @param {number} year
+   */
+  monthsInYear(year) {
+    return 12;
+  }
+
+  /**
+   * Optional: days in a month (0-indexed); derived from convertToGregorian() by default
+   * @param {number} year
+   * @param {number} month
+   */
+  daysInMonth(year, month) {
+    return 30;
   }
 }
 
@@ -817,6 +937,28 @@ function convertToPersian(date: Dayjs): Dayjs {
 ---
 
 ## 🔄 Migration Guide
+
+### From Version 2 to 3
+
+Version 3.0.0 corrects the conversions, gives every object its own calendar and changes some
+results on purpose. Check these points before you update:
+
+| Version 2 | Version 3 |
+|---|---|
+| Hijri, Persian and Ethiopian dates could be wrong, mostly when converting to Gregorian | They equal ICU. If you stored converted dates, compare them again |
+| `dayjs.fromCalendarSystem()` could be a day off, and ignored the time | It is exact and uses the time. The month is 1-based |
+| `dayjs.toCalendarSystem.setDefault('persian')` set the calendar that `.toCalendarSystem()` used without an argument, for the whole process. `dayjs.toCalendarSystem('persian')` had no effect | Both throw. Call `.toCalendarSystem('persian')` on the instance; without an argument it is Gregorian |
+| `day(n)` set the day of the month | It sets the day of the week, as in Day.js. `date(n)` sets the day of the month |
+| `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
+| In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year. Months are still numbered from Nisan: Tishri is `month()` 6 and prints as `07`, while ICU calls it month 1 |
+| Amazigh leap years followed two rules that disagreed | A year is leap if the Gregorian year it starts in is leap. Dates after the second month can move by one day |
+| Chinese years were numbered from 2637 BCE (4662) and dates were approximate | Years are numbered by the Gregorian year in which they start (2025) and dates equal ICU. The cyclic name is available: `dayjs.getRegisteredCalendarSystem('chinese').getSexagenaryCycle(2025).cycleName` is `Yǐ-Sì` |
+| Chinese months were numbered 1 to 12 | By position, so after a leap month the numbers move by one, and a year can have 13 |
+| Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
+| In TypeScript, `CalendarSystemBase` was a named export, which the JavaScript did not have | `import CalendarSystemBase from '…/calendarSystems/CalendarSystemBase'` |
+| With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
+| `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |
+| `.locale()` changed the month names of the shared locale, also for Gregorian dates | It changes only the instance. Gregorian dates use the month names of Day.js |
 
 ### From Other Libraries
 

@@ -10,6 +10,7 @@
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
+import { dayToJulian, gregorianToDay } from "../calendarUtils/dayNumbers";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
 export default class GregoryCalendarSystem extends CalendarSystemBase {
@@ -23,13 +24,8 @@ export default class GregoryCalendarSystem extends CalendarSystemBase {
   }
 
   // Expects a zero-based month index
-  convertToJulian(calendarYear, calendarMonth, calendarDay) {
-    // calendarMonth = calendarMonth+1 because the *_to_jd function month is 1-based
-    return CalendarUtils.gregorian_to_jd(
-      calendarYear,
-      calendarMonth + 1,
-      calendarDay
-    );
+  convertToJulian(year, month, day, hour = 0, minute = 0, second = 0) {
+    return dayToJulian(gregorianToDay(year, month, day), hour, minute, second);
   }
 
   convertFromGregorian(date) {

@@ -2,6 +2,7 @@
  * Tests for Chinese Calendar System
  */
 
+import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
 import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
 
 describe("ChineseCalendarSystem", () => {
@@ -29,7 +30,7 @@ describe("ChineseCalendarSystem", () => {
     test("should identify known leap years correctly", () => {
       // Chinese calendar has leap years approximately 7 times in 19 years
       // These are years with 13 months
-      const leapYears = [2023, 2025, 2028, 2031, 2033, 2036, 2039, 2042, 2044, 2047, 2050];
+      const leapYears = [2020, 2023, 2025, 2028, 2031, 2033, 2036, 2039, 2042, 2044, 2047, 2050];
 
       leapYears.forEach(year => {
         expect(chineseCalendar.isLeapYear(year)).toBe(true);
@@ -37,7 +38,7 @@ describe("ChineseCalendarSystem", () => {
     });
 
     test("should identify non-leap years correctly", () => {
-      const nonLeapYears = [2020, 2021, 2022, 2024, 2026, 2027, 2029, 2030];
+      const nonLeapYears = [2021, 2022, 2024, 2026, 2027, 2029, 2030];
 
       nonLeapYears.forEach(year => {
         expect(chineseCalendar.isLeapYear(year)).toBe(false);
@@ -54,13 +55,10 @@ describe("ChineseCalendarSystem", () => {
       }
     });
 
-    test("months should alternate between 29 and 30 days (approximation)", () => {
-      // Chinese lunar months alternate between 29 and 30 days
-      // This tests our approximation
-      const month1 = chineseCalendar.daysInMonth(2024, 0);
-      const month2 = chineseCalendar.daysInMonth(2024, 1);
-
-      expect(month1).not.toBe(month2);
+    test("month lengths of 2025, which has a leap sixth month", () => {
+      const lengths = Array.from({ length: 13 }, (_, m) => chineseCalendar.daysInMonth(2025, m));
+      // Starts: 29 Jan, 28 Feb, 29 Mar, 28 Apr, 27 May, 25 Jun, 25 Jul (leap), 23 Aug, 22 Sep, 21 Oct, 20 Nov, 20 Dec, 19 Jan
+      expect(lengths).toEqual([30, 29, 30, 29, 29, 30, 29, 30, 29, 30, 30, 30, 29]);
     });
   });
 
@@ -71,7 +69,7 @@ describe("ChineseCalendarSystem", () => {
       const chinese = chineseCalendar.convertFromGregorian(date);
 
       expect(chinese).toBeDefined();
-      expect(chinese.year).toBeGreaterThan(4600); // Chinese year is much higher
+      expect(chinese.year).toBe(2023); // the Gregorian year in which it starts
       expect(chinese.month).toBeGreaterThanOrEqual(0);
       expect(chinese.month).toBeLessThan(13);
       expect(chinese.day).toBeGreaterThan(0);
@@ -80,12 +78,11 @@ describe("ChineseCalendarSystem", () => {
 
     test("should handle Chinese New Year dates", () => {
       // February 10, 2024 - Chinese New Year (Year of the Dragon)
-      const cny2024 = new Date(Date.UTC(2024, 1, 10));
+      const cny2024 = new Date(2024, 1, 10);
       const chinese = chineseCalendar.convertFromGregorian(cny2024);
 
       expect(chinese).toBeDefined();
-      expect(chinese.month).toBe(0); // Should be first month
-      expect(chinese.day).toBeLessThanOrEqual(5); // Should be near the start of the year
+      expect(chinese).toEqual({ year: 2024, month: 0, day: 1 });
     });
 
     test("should convert various Gregorian dates", () => {
@@ -97,7 +94,7 @@ describe("ChineseCalendarSystem", () => {
 
       testDates.forEach(date => {
         const chinese = chineseCalendar.convertFromGregorian(date);
-        expect(chinese.year).toBeGreaterThan(4600);
+        expect([date.getFullYear(), date.getFullYear() - 1]).toContain(chinese.year);
         expect(chinese.month).toBeGreaterThanOrEqual(0);
         expect(chinese.month).toBeLessThan(13);
         expect(chinese.day).toBeGreaterThan(0);
@@ -107,21 +104,17 @@ describe("ChineseCalendarSystem", () => {
 
   describe("Chinese to Gregorian Conversion", () => {
     test("should convert Chinese date to Gregorian", () => {
-      // Chinese year 4721 (Gregorian 2024), Month 1, Day 1
-      const gregorian = chineseCalendar.convertToGregorian(4721, 0, 1);
+      // Chinese year 2024 (Gregorian 2024), Month 1, Day 1
+      const gregorian = chineseCalendar.convertToGregorian(2024, 0, 1);
 
-      expect(gregorian).toBeDefined();
-      expect(gregorian.year).toBeGreaterThan(2000);
-      expect(gregorian.year).toBeLessThan(2100);
-      expect(gregorian.month).toBeGreaterThanOrEqual(0);
-      expect(gregorian.month).toBeLessThan(12);
+      expect(gregorian).toEqual({ year: 2024, month: 1, day: 10 });
     });
 
     test("should handle various Chinese dates", () => {
       const testDates = [
-        { year: 4720, month: 0, day: 1 },
-        { year: 4721, month: 6, day: 15 },
-        { year: 4722, month: 11, day: 30 },
+        { year: 2023, month: 0, day: 1 },
+        { year: 2024, month: 6, day: 15 },
+        { year: 2025, month: 11, day: 30 },
       ];
 
       testDates.forEach(({ year, month, day }) => {
@@ -134,7 +127,7 @@ describe("ChineseCalendarSystem", () => {
   });
 
   describe("Round-trip Conversions", () => {
-    test("should maintain reasonable accuracy in Gregorian -> Chinese -> Gregorian", () => {
+    test("returns the same date for Gregorian -> Chinese -> Gregorian", () => {
       const testDates = [
         new Date(Date.UTC(2020, 0, 1)),
         new Date(Date.UTC(2024, 1, 10)),
@@ -149,21 +142,36 @@ describe("ChineseCalendarSystem", () => {
           chinese.day
         );
 
-        // Allow for some margin of error due to approximations
-        const originalYear = originalDate.getUTCFullYear();
-        const originalMonth = originalDate.getUTCMonth();
-        const originalDay = originalDate.getUTCDate();
-
-        expect(Math.abs(backToGregorian.year - originalYear)).toBeLessThanOrEqual(1);
-        expect(Math.abs(backToGregorian.month - originalMonth)).toBeLessThanOrEqual(2);
-        expect(Math.abs(backToGregorian.day - originalDay)).toBeLessThanOrEqual(45);
+        expect(backToGregorian).toEqual({
+          year: originalDate.getFullYear(),
+          month: originalDate.getMonth(),
+          day: originalDate.getDate(),
+        });
       });
+    });
+  });
+
+  describe("Leap months", () => {
+    test("a leap month has its own position and name", () => {
+      // 25 July 2025 starts the leap sixth month
+      const date = new Date(2025, 6, 25);
+      expect(chineseCalendar.convertFromGregorian(date)).toEqual({ year: 2025, month: 6, day: 1 });
+      const names = chineseCalendar.monthNames("zh", undefined, undefined, 2025);
+      expect(names).toHaveLength(13);
+      expect(names.slice(5, 8)).toEqual(["六月", "闰六月", "七月"]);
+      expect(chineseCalendar.monthNames("zh")).toHaveLength(12);
+    });
+
+    test("the Korean calendar is computed for Seoul", () => {
+      const date = new Date(2028, 0, 26); // new year in Beijing, one day before Seoul
+      expect(chineseCalendar.convertFromGregorian(date)).toEqual({ year: 2028, month: 0, day: 1 });
+      expect(new DangiCalendarSystem().convertFromGregorian(date)).toEqual({ year: 2027, month: 11, day: 30 });
     });
   });
 
   describe("Sexagenary Cycle (Stem-Branch System)", () => {
     test("should return correct sexagenary cycle information", () => {
-      const cycle = chineseCalendar.getSexagenaryCycle(4721); // Year 2024
+      const cycle = chineseCalendar.getSexagenaryCycle(2024); // Year 2024
 
       expect(cycle).toBeDefined();
       expect(cycle.stem).toBeDefined();
@@ -174,8 +182,8 @@ describe("ChineseCalendarSystem", () => {
 
     test("should have correct number of stems and branches", () => {
       // Test that the cycle repeats correctly
-      const cycle1 = chineseCalendar.getSexagenaryCycle(4721);
-      const cycle61 = chineseCalendar.getSexagenaryCycle(4781); // 60 years later
+      const cycle1 = chineseCalendar.getSexagenaryCycle(2024);
+      const cycle61 = chineseCalendar.getSexagenaryCycle(2084); // 60 years later
 
       // After 60 years, the cycle should repeat
       expect(cycle1.cycleName).toBe(cycle61.cycleName);
@@ -188,7 +196,7 @@ describe("ChineseCalendarSystem", () => {
         "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"
       ];
 
-      for (let year = 4700; year < 4712; year++) {
+      for (let year = 2004; year < 2016; year++) {
         const cycle = chineseCalendar.getSexagenaryCycle(year);
         expect(validAnimals).toContain(cycle.animal);
       }
@@ -198,22 +206,20 @@ describe("ChineseCalendarSystem", () => {
   describe("Zodiac Animal", () => {
     test("should return correct zodiac animal for year", () => {
       // 2024 is Year of the Dragon
-      // Chinese year 4721 (approx)
-      const animal = chineseCalendar.getZodiacAnimal(4721);
-      expect(animal).toBeDefined();
-      expect(typeof animal).toBe('string');
+      const animal = chineseCalendar.getZodiacAnimal(2024);
+      expect(animal).toBe("Dragon");
     });
 
     test("zodiac animals should cycle every 12 years", () => {
-      const animal1 = chineseCalendar.getZodiacAnimal(4700);
-      const animal2 = chineseCalendar.getZodiacAnimal(4712); // 12 years later
+      const animal1 = chineseCalendar.getZodiacAnimal(2004);
+      const animal2 = chineseCalendar.getZodiacAnimal(2016); // 12 years later
 
       expect(animal1).toBe(animal2);
     });
 
     test("should return different animals for consecutive years", () => {
       const animals = [];
-      for (let year = 4700; year < 4712; year++) {
+      for (let year = 2004; year < 2016; year++) {
         animals.push(chineseCalendar.getZodiacAnimal(year));
       }
 
@@ -225,7 +231,7 @@ describe("ChineseCalendarSystem", () => {
 
   describe("Julian Day Conversions", () => {
     test("should convert to Julian Day", () => {
-      const jd = chineseCalendar.convertToJulian(4721, 0, 1);
+      const jd = chineseCalendar.convertToJulian(2024, 0, 1);
       expect(jd).toBeGreaterThan(2400000); // Reasonable Julian Day number
       expect(jd).toBeLessThan(2500000);
     });
@@ -234,7 +240,7 @@ describe("ChineseCalendarSystem", () => {
       const jd = 2459945.5; // January 1, 2023
       const [year, month, day] = chineseCalendar.convertFromJulian(jd);
 
-      expect(year).toBeGreaterThan(4600);
+      expect(year).toBeGreaterThan(1900);
       expect(month).toBeGreaterThanOrEqual(0);
       expect(month).toBeLessThan(13);
       expect(day).toBeGreaterThan(0);
@@ -303,9 +309,9 @@ describe("ChineseCalendarSystem", () => {
     });
 
     test("should handle time components in conversions", () => {
-      const jd1 = chineseCalendar.convertToJulian(4721, 0, 1, 0, 0, 0);
-      const jd2 = chineseCalendar.convertToJulian(4721, 0, 1, 12, 0, 0);
-      const jd3 = chineseCalendar.convertToJulian(4721, 0, 1, 23, 59, 59);
+      const jd1 = chineseCalendar.convertToJulian(2024, 0, 1, 0, 0, 0);
+      const jd2 = chineseCalendar.convertToJulian(2024, 0, 1, 12, 0, 0);
+      const jd3 = chineseCalendar.convertToJulian(2024, 0, 1, 23, 59, 59);
 
       expect(jd2 - jd1).toBeCloseTo(0.5, 2); // 12 hours = 0.5 days
       expect(jd3 - jd1).toBeCloseTo(1.0, 1); // Almost a full day
@@ -316,7 +322,7 @@ describe("ChineseCalendarSystem", () => {
       const chinese = chineseCalendar.convertFromGregorian(oldDate);
 
       expect(chinese).toBeDefined();
-      expect(chinese.year).toBeGreaterThan(4500);
+      expect(chinese.year).toBe(1899);
     });
 
     test("should handle dates far in the future", () => {
@@ -324,7 +330,7 @@ describe("ChineseCalendarSystem", () => {
       const chinese = chineseCalendar.convertFromGregorian(futureDate);
 
       expect(chinese).toBeDefined();
-      expect(chinese.year).toBeGreaterThan(4700);
+      expect(chinese.year).toBeGreaterThan(2004);
     });
   });
 

@@ -1,4 +1,4 @@
-import { CalendarSystemBase } from './CalendarSystemBase';
+import CalendarSystemBase from './CalendarSystemBase';
 
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
@@ -14,6 +14,6 @@ export default class GregoryCalendarSystem extends CalendarSystemBase {
     convertToGregorian(year: number, month: number, day: number): { year: number; month: number; day: number; };
     convertToJulian(year: number, month: number, day: number): number;
     isLeapYear(): boolean;
-    monthNames(locale: string, calendar: string, firstMonthName: string): string[];
+    monthNames(locale?: string, calendar?: string, firstMonthName?: string): string[];
     getLocalizedMonthName(monthIndex: number): string;
 }

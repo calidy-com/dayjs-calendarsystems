@@ -11,7 +11,13 @@
 
 import CalendarSystemBase from "./CalendarSystemBase";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
-import { generateMonthNames } from "../calendarUtils/IntlUtils";
+import {
+  checkDate,
+  checkGregorian,
+  checkMonth,
+  checkValid,
+} from "../calendarUtils/guards";
+import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 
 export default class HebrewCalendarSystem extends CalendarSystemBase {
   constructor(locale = "en") {
@@ -36,6 +42,8 @@ export default class HebrewCalendarSystem extends CalendarSystemBase {
     minute = 0,
     second = 0
   ) {
+    checkMonth(calendarYear, calendarMonth, this.monthsInYear(calendarYear));
+    checkDate(calendarYear, calendarMonth, calendarDay);
     // calendarMonth = calendarMonth+1 because the *_to_jd function month is 1-based
     return (
       CalendarUtils.hebrew_to_jd(calendarYear, calendarMonth + 1, calendarDay) +
@@ -46,7 +54,7 @@ export default class HebrewCalendarSystem extends CalendarSystemBase {
   }
 
   convertFromGregorian(date) {
-    date = this.validateDate(date);
+    date = checkValid(this.validateDate(date));
 
     const julianDay =
       CalendarUtils.gregorian_to_jd(
@@ -90,11 +98,11 @@ export default class HebrewCalendarSystem extends CalendarSystemBase {
       millisecond
     );
     const gregorianDateArray = CalendarUtils.jd_to_gregorian(julianDay);
-    return {
+    return checkGregorian({
       year: gregorianDateArray[0],
       month: gregorianDateArray[1] - 1, // -1 because the Gregorian month is 0-based
       day: gregorianDateArray[2],
-    };
+    });
   }
 
   isLeapYear(year=null) {
@@ -112,14 +120,41 @@ export default class HebrewCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month
    */
   daysInMonth(year, month) {
+    checkMonth(year, month, this.monthsInYear(year));
     // Use the fourmilabCalendar function which handles all the complex Hebrew calendar rules
     // including variable-length Cheshvan and Kislev, and leap year Adar I/II
     // Note: hebrew_month_days expects 1-based month, so we add 1
     return CalendarUtils.hebrew_month_days(year, month + 1);
   }
 
-  monthNames(locale = "en", calendar = "hebrew", firstMonthName = "Nisan") {
-    return generateMonthNames(locale, calendar, firstMonthName);
+  // Months are numbered from Nisan, but the year starts with Tishri.
+  get firstMonth() {
+    return 6;
+  }
+
+  monthsInYear(year) {
+    return this.isLeapYear(year) ? 13 : 12;
+  }
+
+  // 235 months in 19 years, counted from the creation like the new moons.
+  monthsBefore(year) {
+    return Math.floor((235 * year - 234) / 19);
+  }
+
+  // In a leap year, Adar (11) is Adar I and is followed by Adar II (12).
+  monthNames(
+    locale = "en",
+    calendar = "hebrew",
+    firstMonthName = "Nisan",
+    year = undefined
+  ) {
+    const names = generateMonthNames(locale, calendar, firstMonthName);
+    if (calendar !== "hebrew" || !year || !this.isLeapYear(year)) return names;
+    return [
+      ...names.slice(0, 11),
+      getMonthName(locale, calendar, new Date(2024, 1, 15)), // 6 Adar I 5784
+      getMonthName(locale, calendar, new Date(2024, 2, 15)), // 5 Adar II 5784
+    ];
   }
   getLocalizedMonthName(monthIndex) {
     return this.monthNamesLocalized[monthIndex];
