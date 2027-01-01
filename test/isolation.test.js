@@ -100,11 +100,12 @@ test("the plugin replaces nothing on the Day.js prototype", () => {
   const before = describePrototype(dayjs);
   withCalendars(dayjs);
   useEveryCalendar(dayjs);
-  const { toCalendarSystem, isLeapYear, ...rest } = describePrototype(dayjs);
+  const { toCalendarSystem, isLeapYear, getCalendarSystem, ...rest } = describePrototype(dayjs);
   expect(rest).toEqual(before);
   Object.keys(before).forEach((name) => expect([name, rest[name].value === before[name].value]).toEqual([name, true]));
   expect(typeof toCalendarSystem.value).toBe("function");
   expect(typeof isLeapYear.value).toBe("function");
+  expect(typeof getCalendarSystem.value).toBe("function");
 });
 
 test("the plugin does not replace the functions of the Day.js factory", () => {
