@@ -19,22 +19,19 @@ import {
 } from "../calendarUtils/dayNumbers";
 import { checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
+import { CIVIL_EPOCH, islamicRules } from "../calendarUtils/islamicRules";
 import {
   FIRST_YEAR,
   LAST_YEAR,
   MONTH_LENGTHS,
 } from "../calendarUtils/ummAlQuraTable";
 
-// Day number of 1 Muharram 1 AH in the civil calendar (0622-07-19 Gregorian).
-const EPOCH = -492148;
+const CIVIL = islamicRules(CIVIL_EPOCH);
+
 const BASE64 =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 const isTabulated = (year) => year >= FIRST_YEAR && year <= LAST_YEAR;
-
-/** Civil (tabular) calendar: 30-year cycle with 11 leap years. */
-const civilYearStart = (year) =>
-  EPOCH + 354 * (year - 1) + Math.floor((11 * year + 3) / 30);
 
 /** Month lengths of a tabulated year: bit n is set when month n has 30 days. */
 const lengthBits = (year) => {
@@ -58,15 +55,12 @@ const UMM_AL_QURA = {
   meanYear: 354.3667,
   monthLength(year, month) {
     if (isTabulated(year)) return 29 + ((lengthBits(year) >> month) & 1);
-    if (month === 11) {
-      return civilYearStart(year + 1) - civilYearStart(year) - 325;
-    }
-    return 30 - (month % 2);
+    return CIVIL.monthLength(year, month);
   },
   yearStart(year) {
-    if (!isTabulated(year)) return civilYearStart(year);
+    if (!isTabulated(year)) return CIVIL.yearStart(year);
     if (!tabulatedYearStarts) {
-      let start = civilYearStart(FIRST_YEAR);
+      let start = CIVIL.yearStart(FIRST_YEAR);
       tabulatedYearStarts = [];
       for (let y = FIRST_YEAR; y <= LAST_YEAR; y += 1) {
         tabulatedYearStarts.push(start);

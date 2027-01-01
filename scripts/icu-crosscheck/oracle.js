@@ -48,6 +48,8 @@ const isKnownError = (id, year) => {
 function icuMonths(id, fromGregorianYear, toGregorianYear) {
   const format = (fields) => new Intl.DateTimeFormat(`en-u-ca-${id}`, { timeZone: 'UTC', ...fields });
   const yearDay = format({ year: 'numeric', day: 'numeric' });
+  // `Intl` counts Japanese years by era. In the library, they are Gregorian.
+  const yearOnly = id === 'japanese' ? new Intl.DateTimeFormat('en', { timeZone: 'UTC', year: 'numeric' }) : yearDay;
   // ICU prints Hebrew months as numbers only when the month is asked for alone.
   const monthOnly = format({ month: 'numeric' });
   const read = (formatter, date, types) =>
@@ -64,7 +66,7 @@ function icuMonths(id, fromGregorianYear, toGregorianYear) {
     }
     if (day === 1) {
       starts.push({
-        year: read(yearDay, date, ['year', 'relatedYear']),
+        year: read(yearOnly, date, ['year', 'relatedYear']),
         number: read(monthOnly, date, ['month']),
         start: n,
       });

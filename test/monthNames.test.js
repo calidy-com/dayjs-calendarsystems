@@ -8,6 +8,13 @@ import GregoryCalendarSystem from "../src/calendarSystems/GregoryCalendarSystem"
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import IndianCalendarSystem from "../src/calendarSystems/IndianCalendarSystem";
+import BuddhistCalendarSystem from "../src/calendarSystems/BuddhistCalendarSystem";
+import RocCalendarSystem from "../src/calendarSystems/RocCalendarSystem";
+import JapaneseCalendarSystem from "../src/calendarSystems/JapaneseCalendarSystem";
+import CopticCalendarSystem from "../src/calendarSystems/CopticCalendarSystem";
+import EthiopianAmeteAlemCalendarSystem from "../src/calendarSystems/EthiopianAmeteAlemCalendarSystem";
+import IslamicCivilCalendarSystem from "../src/calendarSystems/IslamicCivilCalendarSystem";
+import IslamicTabularCalendarSystem from "../src/calendarSystems/IslamicTabularCalendarSystem";
 import MarsCalendarSystem from "../src/calendarSystems/MarsCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 
@@ -19,6 +26,13 @@ const CLASSES = {
   hebrew: HebrewCalendarSystem,
   hijri: HijriCalendarSystem,
   indian: IndianCalendarSystem,
+  buddhist: BuddhistCalendarSystem,
+  roc: RocCalendarSystem,
+  japanese: JapaneseCalendarSystem,
+  coptic: CopticCalendarSystem,
+  ethioaa: EthiopianAmeteAlemCalendarSystem,
+  "islamic-civil": IslamicCivilCalendarSystem,
+  "islamic-tbla": IslamicTabularCalendarSystem,
   mars: MarsCalendarSystem,
   persian: PersianCalendarSystem,
 };

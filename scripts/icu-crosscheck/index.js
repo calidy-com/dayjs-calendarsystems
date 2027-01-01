@@ -37,8 +37,8 @@ function run() {
       ...checks.checkSystem(new System(), calendar),
       ...checks.checkFactory(dayjs, calendar),
       ...checks.checkInstances(dayjs, calendar),
-      ...checks.checkZones(dayjs, calendar),
-      ...checks.checkZonedArithmetic(dayjs, calendar),
+      ...(calendar.onlyLocal ? {} : checks.checkZones(dayjs, calendar)),
+      ...(calendar.onlyLocal ? {} : checks.checkZonedArithmetic(dayjs, calendar)),
     };
   });
   return report;

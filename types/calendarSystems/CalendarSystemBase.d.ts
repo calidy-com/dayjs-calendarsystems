@@ -3,6 +3,8 @@ type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
 export default abstract class CalendarSystemBase {
     locale: string;
+    /** The calendar of `Intl`, or "gregory" if `Intl` does not have it. */
+    intlCalendar: string;
 
     constructor(locale?: string);
 

@@ -13,17 +13,12 @@
  * @see https://en.wikipedia.org/wiki/Indian_national_calendar
  */
 import { gregorianYearStart } from "../calendarUtils/dayNumbers";
+import { isGregorianLeapYear } from "../calendarUtils/gregorianRules";
 import RuleCalendarSystem from "../calendarUtils/RuleCalendarSystem";
 
 const YEARS_BEHIND = 78;
 
-const isLeapYear = (year) => {
-  const gregorianYear = year + YEARS_BEHIND;
-  return (
-    gregorianYear % 4 === 0 &&
-    (gregorianYear % 100 !== 0 || gregorianYear % 400 === 0)
-  );
-};
+const isLeapYear = (year) => isGregorianLeapYear(year + YEARS_BEHIND);
 
 const INDIAN = {
   months: 12,
