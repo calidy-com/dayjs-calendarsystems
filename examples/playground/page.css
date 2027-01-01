@@ -41,3 +41,4 @@ pre {
   margin: 0; padding: 1rem; overflow-x: auto; direction: ltr;
   background: var(--field); border: 1px solid var(--line); border-radius: .375rem; font-size: .875rem;
 }
+td[dir="auto"] { text-align: left; white-space: nowrap; }
