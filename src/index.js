@@ -197,6 +197,16 @@ export default (options, dayjsClass, dayjsFactory) => {
     dayjsFactory.isDayjs(value) &&
     Object.getPrototypeOf(value) === calendarProto;
 
+  /** A copy of a plain Day.js object that shows the same time. */
+  const copy = (plain) => {
+    // `startOf()` of older versions, in a zone at UTC, returns an object in UTC mode
+    // that shows the local time of its `Date`. Its clones show another time.
+    const { $d, $u, $offset, $H, $m } = plain;
+    const isLocal =
+      $u && $offset === 0 && $H === $d.getHours() && $m === $d.getMinutes();
+    return Utils.w($d, isLocal ? { ...plain, $u: false } : plain);
+  };
+
   /** The same time, zone and locale as a plain Day.js object. */
   const toPlain = (value) => {
     if (!isNative(value)) return value;
@@ -671,7 +681,7 @@ export default (options, dayjsClass, dayjsFactory) => {
   /** Convert a Day.js instance to a calendar system (default: Gregorian). */
   proto.toCalendarSystem = function (calendar = GREGORY) {
     getCalendarSystem(calendar);
-    const plain = isNative(this) ? toPlain(this) : Utils.w(this.$d, this);
+    const plain = isNative(this) ? toPlain(this) : copy(this);
     if (calendar !== GREGORY) return toNative(plain, calendar, this.$instant);
     plain.$C = GREGORY;
     return plain;
