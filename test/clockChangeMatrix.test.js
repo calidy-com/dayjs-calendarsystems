@@ -2,9 +2,10 @@
  * @jest-environment ./test/support/timeZoneEnvironment.js
  *
  * Objects of the timezone plugin near clock changes, for zones of the process and
- * of the object. All expected values come from ICU, and no case is skipped.
+ * of the object. All expected values come from ICU or, where the plugin must not
+ * change what Day.js shows, from Day.js. No case is skipped.
  *
- * Runs on a sample by default. CI runs everything, one zone of the process at a
+ * Runs on 1 of 397 instants by default. CI runs everything, one zone of the process at a
  * time: `MATRIX_EVERY=1 MATRIX_ZONE=Europe/London npm run test:matrix`
  */
 import dayjs from "dayjs";
@@ -18,10 +19,10 @@ const {
   CALENDARS,
   PROCESS_ZONES,
   TARGET_ZONES,
-  TWINS,
-  MISREAD,
   checkClockChanges,
 } = require("../scripts/icu-crosscheck/checks");
+const { expectedDefects } = require("../scripts/icu-crosscheck/dayjsDefects");
+const { version } = require("dayjs/package.json");
 
 /* global setTimeZone */
 
@@ -48,10 +49,14 @@ test.each(cases)(
     setTimeZone(processZone);
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(processZone);
     const calendar = CALENDARS.find((one) => one.name === name);
-    const rows = checkClockChanges(dayjs, calendar, processZone, zone, {
-      every,
-    });
-    expect(Object.keys(rows).length).toBeGreaterThan(25);
+    const { rows, defects, instants } = checkClockChanges(
+      dayjs,
+      calendar,
+      processZone,
+      zone,
+      { every },
+    );
+    expect(Object.keys(rows).length).toBeGreaterThan(60);
     const mismatches = Object.entries(rows)
       .filter(([, row]) => row.mismatches)
       .map(
@@ -59,10 +64,20 @@ test.each(cases)(
           `${check}: ${row.mismatches} of ${row.checked}, e.g. ${row.examples[0]}`,
       );
     expect(mismatches).toEqual([]);
-    // Objects that Day.js itself made wrong: known, explained in checks.js, and few.
-    const count = (check) => (rows[check] ? rows[check].checked : 0);
-    expect(count(MISREAD)).toBeLessThanOrEqual(2);
-    expect(count(TWINS)).toBeLessThanOrEqual(3 + 0.02 * count("format()"));
+
+    // What Day.js itself gets wrong must be exactly what the file lists.
+    const expected = expectedDefects(version, processZone, zone);
+    if (every === 1) {
+      expect(defects).toEqual(expected);
+      return;
+    }
+    const sample = new Set(instants.map((one) => new Date(one).toISOString()));
+    ["twins", "misread"].forEach((kind) => {
+      expect([kind, defects[kind]]).toEqual([
+        kind,
+        expected[kind].filter((one) => sample.has(one)),
+      ]);
+    });
   },
-  1800000,
+  3600000,
 );

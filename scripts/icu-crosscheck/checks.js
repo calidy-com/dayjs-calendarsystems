@@ -5,8 +5,11 @@
  * the command line (`npm run crosscheck`, runs on the built package).
  */
 const {
-  MS_PER_DAY, civil, icuMonths, clockChanges, offsetAt, instantsOf, resolve,
+  MS_PER_DAY, civil, icuMonths, offsetAt, resolve,
 } = require('./oracle');
+const {
+  PROCESS_ZONES, TARGET_ZONES, VIEW, Defects, inspect, instantsNearClockChanges,
+} = require('./dayjsDefects');
 
 /**
  * ICU calendar id -> class in this library, Gregorian years to check, and the
@@ -184,7 +187,9 @@ function checkZones(dayjs, calendar, months = icuMonths(calendar.id, 2006, 2037)
         const text = `${g.year}-${pad(g.month + 1)}-${pad(g.day)} ${time}`;
         const date = () => dayjs.tz(text, zone).toCalendarSystem(calendar.name);
         const label = `${text} ${zone}`;
-        tally.check('tz: format()', `${m.year}-${pad(m.month + 1)}-01`, () => date().format('YYYY-MM-DD'), label);
+        // Without arithmetic, the calendar shows the time that Day.js shows, even a wrong one.
+        tally.check("tz: add(0, 'hour')", `${m.year}-${pad(m.month + 1)}-01`,
+          () => date().add(0, 'hour').format('YYYY-MM-DD'), label);
         tally.check("tz: startOf('month')", isoOf(m.start), () => dayInZone(date().startOf('month')), label);
         tally.check("tz: endOf('month')", isoOf(m.start + m.length - 1), () => dayInZone(date().endOf('month')), label);
         tally.check("tz: add(1, 'month')", isoOf(m.start + m.length), () => dayInZone(date().add(1, 'month')), label);
@@ -368,89 +373,95 @@ function checkZonedArithmetic(dayjs, calendar, { from = 1948, to = 2036, every =
   return tally.rows;
 }
 
-/** Zones of the process, and zones of the objects, for `checkClockChanges()`. */
-const PROCESS_ZONES = [
-  'UTC', 'Europe/London', 'America/Sao_Paulo', 'Asia/Tehran', 'Pacific/Auckland', 'Australia/Lord_Howe',
+/** Arithmetic of Day.js, which keeps the offset of an object when clocks change. */
+const DAYJS_ARITHMETIC = [
+  ['as it is', (d) => d],
+  ["add(5, 'month')", (d) => d.add(5, 'month')],
+  ["add(1, 'day')", (d) => d.add(1, 'day')],
+  ["set('hour', 2)", (d) => d.set('hour', 2)],
+  ["startOf('month')", (d) => d.startOf('month')],
+  ["endOf('day')", (d) => d.endOf('day')],
+  ["add(1, 'hour')", (d) => d.add(1, 'hour')],
+  ["subtract(5, 'month')", (d) => d.subtract(5, 'month')],
+  ["subtract(1, 'day')", (d) => d.subtract(1, 'day')],
+  ["subtract(1, 'hour')", (d) => d.subtract(1, 'hour')],
+  ["set('minute', 45)", (d) => d.set('minute', 45)],
+  ["set('date', 1)", (d) => d.set('date', 1)],
+  ["startOf('hour')", (d) => d.startOf('hour')],
+  ["startOf('day')", (d) => d.startOf('day')],
+  ["startOf('year')", (d) => d.startOf('year')],
+  ["endOf('hour')", (d) => d.endOf('hour')],
+  ["endOf('month')", (d) => d.endOf('month')],
+  ["endOf('year')", (d) => d.endOf('year')],
 ];
-const TARGET_ZONES = ['UTC', 'Asia/Tehran', 'Asia/Riyadh', 'Europe/Paris', 'Asia/Kolkata', 'Australia/Lord_Howe'];
+const SOME_ARITHMETIC = DAYJS_ARITHMETIC.slice(0, 6);
 
-const HOUR = 3600000;
-const TWINS = 'dayjs(instant).tz(zone), same object for two instants';
-const MISREAD = 'dayjs.tz(text, zone), read as another time by Day.js';
-
-/**
- * Instants at which a mistake about a clock change shows: every hour within two
- * days of each clock change of the zones since 1948, every half hour and the last
- * millisecond close to it, and a spread over 1900–1947, when offsets had seconds.
- */
-const instantsNearClockChanges = (zones) => {
-  const instants = new Set();
-  zones.forEach((zone) => clockChanges(zone).forEach(({ at }) => {
-    if (at < Date.UTC(1948, 0, 1) || at > Date.UTC(2037, 0, 1)) return;
-    for (let hour = -48; hour <= 48; hour += 1) instants.add(at + hour * HOUR);
-    for (let half = -5; half <= 5; half += 2) instants.add(at + (half * HOUR) / 2);
-    instants.add(at - 1);
-  }));
-  for (let t = Date.UTC(1900, 0, 1); t < Date.UTC(1948, 0, 1); t += 9 * 24 * HOUR + 19043456) instants.add(t);
-  return [...instants].sort((a, b) => a - b);
-};
+/** Arithmetic on the calendar object that is checked for every source of it. */
+const AFTER_CONVERSION = [
+  "add(1, 'hour')", "add(1, 'day')", "subtract(1, 'month')", "startOf('hour')", "endOf('day')", "set('minute', 7)",
+];
 
 /**
  * Objects of the timezone plugin, close to the clock changes of their zone and of
- * the zone of the process, where Day.js itself goes wrong.
+ * the zone of the process, where Day.js itself goes wrong. Nothing is skipped.
  *
- * Nothing is skipped. `.toCalendarSystem(name).tz(zone)` has no exception. Objects
- * that Day.js put in a zone before can be wrong already, in two cases. There the
- * calendar must show the time that Day.js gave the object, and a test limits how
- * often this may happen:
+ * 1. `.toCalendarSystem(name).tz(zone)` and all arithmetic after it equal ICU.
+ * 2. However Day.js made an object, `.toCalendarSystem(name)` changes the calendar
+ *    and never the time: same time of day, same civil day, same `valueOf()`.
+ * 3. Arithmetic on that calendar object equals ICU again, even if Day.js showed or
+ *    reported a wrong time, except for the `twins` in `dayjsDefects.js`.
  *
- * - `TWINS`: when the clock of the process skips a time, Day.js makes the same object
- *   from two instants. The check proves for each that the objects are equal.
- * - `MISREAD`: `dayjs.tz(text, zone)` takes some times next to a clock change for
- *   times that the clock skips, and moves them.
+ * Returns the defects of Day.js too, which must be exactly the known ones.
  */
 function checkClockChanges(dayjs, calendar, processZone, zone, { every = 1 } = {}) {
   const tally = new Tally();
+  const defects = new Defects();
+  const instants = instantsNearClockChanges([processZone, zone]).filter((_, index) => index % every === 0);
   const known = calendarOf(calendar, 1897, 2040);
-  const identity = (d) => [+d.$d, d.$offset, d.$u, d.$ms, d.$x.$localOffset].join();
-  const view = 'YYYY-MM-DD HH:mm:ss.SSS';
-  const gregorian = (instant) => new Date(instant + offsetAt(zone, instant)).toISOString().slice(0, -1).replace('T', ' ');
+  const native = (source) => source.toCalendarSystem(calendar.name);
+  const see = (expected) => `${new Date(expected).toISOString()} ${shownAt(known, zone, expected)}`;
+  const show = (d) => `${d.toISOString()} ${d.format(`${VIEW} Z`)}`;
 
-  instantsNearClockChanges([processZone, zone]).forEach((instant, index) => {
-    if (index % every) return;
+  /** The same civil day as the Gregorian text, in the calendar. */
+  const translate = (text) => {
+    const n = Date.parse(`${text.slice(0, 10)}T00:00Z`) / MS_PER_DAY;
+    const m = known.monthOfDay(n);
+    return `${String(m.year).padStart(4, '0')}-${pad(m.month + 1)}-${pad(n - m.start + 1)}${text.slice(10)}`;
+  };
+  const checkContract = (name, d, label) => {
+    tally.check(`${name}: same time`, `${translate(d.format(VIEW))} ${d.valueOf()} ${d.toISOString()}`, () => {
+      const date = native(d);
+      return `${date.format(VIEW)} ${date.valueOf()} ${date.toISOString()}`;
+    }, `${label} ${name}`);
+  };
+
+  instants.forEach((instant) => {
     const label = `${new Date(instant).toISOString()} ${zone}, process in ${processZone}`;
-    const native = (source) => source.toCalendarSystem(calendar.name);
-    const see = (expected) => `${new Date(expected).toISOString()} ${shownAt(known, zone, expected)}`;
-    const show = (d) => `${d.toISOString()} ${d.format(`${view} Z`)}`;
+    const { converted, parsed, defects: wrong } = inspect(dayjs, zone, instant);
+    defects.add(instant, wrong);
 
     checkOperations(tally, known, zone, instant, native(dayjs(instant)).tz(zone), label, { brief: true });
 
-    const source = dayjs(instant).tz(zone);
-    const twin = [-HOUR, HOUR, -HOUR / 2, HOUR / 2, -2 * HOUR, 2 * HOUR].map((distance) => instant + distance)
-      .find((other) => identity(dayjs(other).tz(zone)) === identity(source));
-    if (twin === undefined) {
-      tally.check('dayjs(instant).tz(zone)', see(instant), () => show(native(source)), label);
-      tally.check('dayjs(instant).tz(zone), add a month', see(
-        zonedOperations(known, zone, instant, { brief: true }).find(([name]) => name === "add(1, 'month')")[1]
-      ), () => show(native(source).add(1, 'month')), label);
-    } else {
-      const shown = [instant, twin].find((one) => gregorian(one) === source.format(view));
-      tally.check(TWINS, see(shown), () => show(native(source)), label);
-    }
+    DAYJS_ARITHMETIC.forEach(([name, change]) => checkContract(`.tz(zone).${name}`, change(converted), label));
+    SOME_ARITHMETIC.forEach(([name, change]) => {
+      checkContract(`dayjs.tz(text, zone).${name}`, change(parsed), label);
+      const changed = change(dayjs(instant));
+      checkContract(`${name}.tz(zone)`, changed.tz(zone), label);
+      tally.check(`${name}, calendar, zone`, see(changed.valueOf()), () => show(native(changed).tz(zone)), label);
+    });
 
-    // From whole seconds: dayjs.tz() reads fractions of a second before 1970 a second late.
-    const second = Math.floor(instant / 1000) * 1000;
-    const text = gregorian(second).slice(0, 19);
-    const parsed = dayjs.tz(text, zone);
-    const meant = parsed.$offset === undefined ? +parsed.$d
-      : Math.round(parsed.$d - (parsed.$offset + parsed.$x.$localOffset) * 60000);
-    const isRight = instantsOf(zone, second + offsetAt(zone, second)).includes(meant);
-    tally.check(isRight ? 'dayjs.tz(text, zone)' : MISREAD, see(meant), () => show(native(parsed)), label);
+    if (wrong.twins) return;
+    const date = native(converted);
+    zonedOperations(known, zone, instant, { brief: true })
+      .filter(([name]) => AFTER_CONVERSION.includes(name))
+      .forEach(([name, expected, actual]) => {
+        tally.check(`.tz(zone), calendar, ${name}`, see(expected), () => show(actual(date)), label);
+      });
   });
-  return tally.rows;
+  return { rows: tally.rows, defects: defects.summary(), instants };
 }
 
 module.exports = {
-  CALENDARS, TIME_ZONES, PROCESS_ZONES, TARGET_ZONES, TWINS, MISREAD,
+  CALENDARS, TIME_ZONES, PROCESS_ZONES, TARGET_ZONES,
   checkSystem, checkFactory, checkInstances, checkZones, checkZonedArithmetic, checkClockChanges,
 };

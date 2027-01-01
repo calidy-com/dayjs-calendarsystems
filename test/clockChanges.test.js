@@ -143,7 +143,8 @@ test("dayjs.tz(): a clock change of the process does not move the end of a month
       const date = dayjs.tz(text, zone);
       const native = date.toCalendarSystem("persian");
       // Day.js itself can show another hour near a clock change of the process.
-      expect([zone, text, native.format("HH:mm")]).toEqual([zone, text, "12:00"]);
+      expect([zone, text, native.format("HH:mm")]).toEqual([zone, text, date.format("HH:mm")]);
+      expect([zone, text, native.add(0, "hour").format("HH:mm")]).toEqual([zone, text, "12:00"]);
       expect([zone, dayIn(zone, native.endOf("day"))]).toEqual([zone, text.slice(0, 10)]);
     });
   });
@@ -206,14 +207,25 @@ describe("the instant of an object in a named zone", () => {
   const persian = (date) => date.toCalendarSystem("persian");
   const view = (date) => `${date.toISOString()} ${date.format("YYYY-MM-DD HH:mm:ss Z")}`;
 
+  const time = "HH:mm:ss.SSS";
+  const same = (date) => {
+    expect(persian(date).format(time)).toBe(date.format(time));
+    expect(persian(date).valueOf()).toBe(date.valueOf());
+  };
+
   test("does not depend on a clock change of the process at that moment", () => {
     setTimeZone("Europe/London");
     const instant = "2023-10-29T01:00:00.000Z";
     const expected = `${instant} 1402-08-07 01:00:00 +00:00`;
-    expect(view(persian(dayjs(instant).tz("UTC")))).toBe(expected);
     expect(view(persian(dayjs(instant)).tz("UTC"))).toBe(expected);
-    expect(view(persian(dayjs.tz("2023-10-29 01:00:00", "UTC")))).toBe(expected);
+    // Day.js shows the right time here, and can report an instant an hour later.
+    const date = dayjs(instant).tz("UTC");
+    expect(persian(date).format("YYYY-MM-DD HH:mm:ss")).toBe("1402-08-07 01:00:00");
+    same(date);
+    expect(view(persian(date).add(0, "hour"))).toBe(expected);
+    expect(persian(date).add(1, "hour").toISOString()).toBe("2023-10-29T02:00:00.000Z");
     // London skips 01:15 on this day, so that Day.js alone shows 02:15 in Tehran.
+    same(dayjs("2024-03-30T21:45Z").tz("Asia/Tehran"));
     expect(view(persian(dayjs("2024-03-30T21:45Z")).tz("Asia/Tehran")))
       .toBe("2024-03-30T21:45:00.000Z 1403-01-12 01:15:00 +03:30");
   });
@@ -224,18 +236,41 @@ describe("the instant of an object in a named zone", () => {
     const day = `1284-03-${new Intl.DateTimeFormat("en-u-ca-persian", { day: "2-digit", timeZone: "UTC" }).format(new Date(instant))}`;
     [["Asia/Tehran", "03:25:44"], ["Asia/Riyadh", "03:06:52"], ["Europe/Paris", "00:09:21"]].forEach(([target, time]) => {
       [dayjs(instant).tz(target), dayjs.tz(`1905-06-01 ${time}`, target)].forEach((date) => {
-        expect(persian(date).format("YYYY-MM-DD HH:mm:ss")).toBe(`${day} ${time}`);
-        expect(persian(date).toISOString()).toBe(instant);
+        // Of `dayjs.tz()` in Paris, Day.js shows another time: it takes 9.35 minutes for hours.
+        same(date);
+        const exact = persian(date).add(0, "second");
+        expect(exact.format("YYYY-MM-DD HH:mm:ss")).toBe(`${day} ${time}`);
+        expect(exact.toISOString()).toBe(instant);
       });
     });
   });
 
-  test("keeps the offset that Day.js shows after its own arithmetic", () => {
+  test("shows the time that Day.js shows after its own arithmetic", () => {
     ["UTC", "Europe/London", "America/New_York"].forEach((zone) => {
       setTimeZone(zone);
-      // Day.js shows 12:00 -05:00 here, although New York is at -04:00 by then.
-      [dayjs.tz("2025-03-08T12:00", "America/New_York"), dayjs("2025-03-08T17:00Z").tz("America/New_York")]
-        .forEach((date) => expect(persian(date.add(1, "day")).toISOString()).toBe("2025-03-09T17:00:00.000Z"));
+      [dayjs.tz("2025-01-10T12:00", "America/New_York"), dayjs("2025-01-10T17:00Z").tz("America/New_York")].forEach((start) => {
+        // Day.js shows 12:00 -05:00 here, although New York is at -04:00 by then.
+        const date = start.add(5, "month");
+        same(date);
+        const native = persian(date);
+        expect(native.format("HH:mm")).toBe("12:00");
+        // Arithmetic on the calendar starts from the time shown, with the right offset.
+        expect(native.add(1, "day").format("HH:mm Z")).toBe("12:00 -04:00");
+        expect(native.startOf("hour").format("HH:mm Z")).toBe("12:00 -04:00");
+        expect(native.set("minute", 30).format("HH:mm Z")).toBe("12:30 -04:00");
+        // Hours and shorter units are added to `valueOf()`, which is that of Day.js.
+        expect(native.add(1, "hour").valueOf()).toBe(date.valueOf() + 3600000);
+        expect(native.diff(date, "month", true)).toBe(0);
+      });
+    });
+  });
+
+  test("a zone at UTC in winter, moved to summer by Day.js", () => {
+    ["UTC", "Europe/London", "Asia/Tehran"].forEach((zone) => {
+      setTimeZone(zone);
+      const date = dayjs("2025-01-10T12:00Z").tz("Europe/London").add(5, "month");
+      same(date);
+      expect(persian(date).add(1, "day").format("HH:mm Z")).toBe("12:00 +01:00");
     });
   });
 
@@ -276,7 +311,7 @@ describe("a clock change of 30 minutes, on Lord Howe Island", () => {
   test.each(cases)("%s, %s: startOf, endOf and set", (instant, now, start, end, minute) => {
     ["UTC", "Australia/Lord_Howe"].forEach((zone) => {
       setTimeZone(zone);
-      const date = dayjs(instant).tz("Australia/Lord_Howe").toCalendarSystem("persian");
+      const date = dayjs(instant).toCalendarSystem("persian").tz("Australia/Lord_Howe");
       expect([date, date.startOf("hour"), date.endOf("hour"), date.set("minute", 10)].map(clock))
         .toEqual([now, start, end, minute]);
     });
