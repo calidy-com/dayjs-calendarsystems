@@ -1,5 +1,5 @@
 import { PluginFunc } from 'dayjs';
-import { CalendarSystemBase } from './calendarSystems/CalendarSystemBase';
+import CalendarSystemBase from './calendarSystems/CalendarSystemBase';
 
 declare module 'dayjs' {
   interface Dayjs {
@@ -10,8 +10,11 @@ declare module 'dayjs' {
 
   export function registerCalendarSystem(name: calendarSystemsPlugin.CalendarSystem, calendarSystem: CalendarSystemBase): void;
   export function getRegisteredCalendarSystem(name: calendarSystemsPlugin.CalendarSystem): CalendarSystemBase;
-  /** `month` is 1-based: `fromCalendarSystem('persian', 1403, 1, 1)` is 1 Farvardin 1403. */
-  export function fromCalendarSystem(name: calendarSystemsPlugin.CalendarSystem, year: number, month: number, day: number, hour?: number, minute?: number, second?: number, millisecond?: number): Dayjs;
+  /**
+   * `month` is 1-based: `fromCalendarSystem('persian', 1403, 1, 1)` is 1 Farvardin 1403.
+   * Text must be a whole number in ASCII digits. Throws a RangeError for other values.
+   */
+  export function fromCalendarSystem(name: calendarSystemsPlugin.CalendarSystem, year: number | string, month: number | string, day: number | string, hour?: number, minute?: number, second?: number, millisecond?: number): Dayjs;
 }
 
 declare const calendarSystemsPlugin: PluginFunc;

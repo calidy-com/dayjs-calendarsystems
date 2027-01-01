@@ -1,7 +1,7 @@
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
-export declare abstract class CalendarSystemBase {
+export default abstract class CalendarSystemBase {
     locale: string;
 
     constructor(locale?: string);

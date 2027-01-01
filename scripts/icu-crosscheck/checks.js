@@ -109,7 +109,10 @@ function checkInstances(dayjs, calendar, months = icuMonths(calendar.id, calenda
   const expected = (n, hour) => wall({ $d: localDate(n, hour) });
   const endOfDay = (n) => {
     const { year, month, day } = civil(n);
-    return wall({ $d: new Date(year, month, day, 23, 59, 59, 999) });
+    const end = new Date(year, month, day, 23, 59, 59, 999);
+    // If the clock skips 23:59, `Date` takes the next day. The day ends before that.
+    if (end.getDate() !== day) end.setTime(new Date(year, month, day + 1) - 1);
+    return wall({ $d: end });
   };
   const byMonth = new Map(months.map((m) => [`${m.year}/${m.month}`, m]));
 

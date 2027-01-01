@@ -1,5 +1,9 @@
 # Mars Calendar System (Darian Calendar)
 
+> ⚠️ **Experimental — known inaccuracies.** Mars dates convert back to Earth dates 1 or 2 days
+> early, and `startOf('month')` does not return day 1. Do not use it where dates must be right.
+> See [issue #25](https://github.com/calidy-com/dayjs-calendarsystems/issues/25).
+
 ## Overview
 
 The Mars Calendar System implements the **Darian calendar**, a proposed timekeeping system for Mars designed by aerospace engineer Thomas Gangale in 1985. This calendar is based on the Martian sol (solar day) and the Martian vernal equinox year, making it ideal for future human settlers on Mars.
@@ -234,7 +238,7 @@ The implementation uses the MSD as an intermediary:
 
 ### Accuracy
 
-- Round-trip conversions (Gregorian → Mars → Gregorian) are accurate within 1-2 days
+- Round-trip conversions (Gregorian → Mars → Gregorian) are 1 or 2 days early
 - MSD calculations are accurate to within 0.001 sol
 - Leap year calculations follow the official Darian calendar specification
 

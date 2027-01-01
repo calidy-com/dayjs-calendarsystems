@@ -7,6 +7,10 @@
  * @author Calidy.com, Amir Moradi (https://calidy.com/)
  * @description Implementation of the Darian Calendar for Mars
  *
+ * EXPERIMENTAL, with known inaccuracies: dates convert back to Gregorian 1 or 2
+ * days early, and startOf("month") does not return day 1. See
+ * https://github.com/calidy-com/dayjs-calendarsystems/issues/25
+ *
  * The Darian calendar is a proposed timekeeping system for Mars, created by
  * aerospace engineer Thomas Gangale in 1985. It's based on the Martian sol
  * (solar day) and the Martian vernal equinox year.
@@ -82,8 +86,8 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     this.locale = locale;
     this.intlCalendar = "gregory"; // No Intl support for Mars calendar yet
     this.firstMonthNameEnglish = "Sagittarius";
-    this.monthNamesLocalized = MONTH_NAMES_LATIN;
-    this.solsPerMonth = SOLS_PER_MONTH;
+    this.monthNamesLocalized = [...MONTH_NAMES_LATIN];
+    this.solsPerMonth = [...SOLS_PER_MONTH];
   }
 
   /**
@@ -340,7 +344,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {Array<string>} Array of month names
    */
   monthNames() {
-    return MONTH_NAMES_LATIN;
+    return [...MONTH_NAMES_LATIN];
   }
 
   /**

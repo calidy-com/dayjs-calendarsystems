@@ -9,6 +9,7 @@ const name: CalendarSystem = "my own calendar";
 
 const date: Dayjs = dayjs().toCalendarSystem("persian").add(1, "month").locale("fa");
 const nowruz: Dayjs = dayjs.fromCalendarSystem("persian", 1403, 1, 1, 14, 30);
+const fromText: Dayjs = dayjs.fromCalendarSystem("persian", "1403", "01", "01");
 const length: number = dayjs.getRegisteredCalendarSystem(name).daysInMonth(1403, 0);
 
 // The types of Day.js itself stay as they are.
@@ -19,4 +20,4 @@ const locale: string = dayjs().locale();
 // @ts-expect-error there is no default calendar
 dayjs.toCalendarSystem("persian");
 
-export { date, nowruz, length, day, moved, locale };
+export { date, nowruz, fromText, length, day, moved, locale };
