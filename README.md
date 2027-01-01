@@ -95,6 +95,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Hebrew** (Jewish) 🕎 | Jewish communities (~15M) | ✅ Production | `HebrewCalendarSystem` |
 | **Ethiopian** 🇪🇹 | Ethiopia, Eritrea (~120M) | ✅ Production | `EthiopianCalendarSystem` |
 | **Chinese** 🇨🇳 | East Asia (~1.5B) | ✅ Production | `ChineseCalendarSystem` |
+| **Korean** (Dangi) 🇰🇷 | Korea | ✅ Production | `DangiCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
 | **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ⚠️ Experimental — known inaccuracies | `MarsCalendarSystem` |
 | **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
@@ -106,7 +107,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 ## ✨ Features
 
 ### Core Features
-- ✅ **8 calendar systems** (7 implemented + 1 in development)
+- ✅ **9 calendar systems** (8 implemented + 1 in development)
 - ✅ **Full Day.js API compatibility** - use all methods you know and love
 - ✅ **Bidirectional conversions** - convert between any calendar systems
 - ✅ **TypeScript support** with complete type definitions
@@ -215,10 +216,11 @@ calendars.forEach(({ name, system }) => {
 
 ### Accuracy
 
-The Hijri (Umm al-Qura), Persian, Hebrew and Ethiopian calendars are checked against
+The Hijri (Umm al-Qura), Persian, Hebrew, Ethiopian, Chinese and Korean calendars are checked against
 [ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
 day from 1900 to 2100, and for Hijri every day of AH 1300–1600. Conversions do not
-need `Intl`, so they give the same dates in runtimes without full ICU data.
+need `Intl`, so they give the same dates in runtimes without full ICU data, except for the
+Chinese and Korean calendars, which read their months from it.
 
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
@@ -363,17 +365,25 @@ import ChineseCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems
 dayjs.registerCalendarSystem('chinese', new ChineseCalendarSystem());
 
 const chineseDate = dayjs().toCalendarSystem('chinese');
-console.log(chineseDate.format('YYYY-MM-DD')); // e.g., "4722-10-15"
+console.log(chineseDate.format('YYYY-MM-DD')); // e.g., "2025-11-15"
 
 // Get zodiac animal
 const calendar = new ChineseCalendarSystem();
-const zodiac = calendar.getZodiacAnimal(4722);
+const zodiac = calendar.getZodiacAnimal(2025);
 console.log(`Zodiac: ${zodiac}`); // e.g., "Snake"
 
 // Get sexagenary cycle
-const cycle = calendar.getSexagenaryCycle(4722);
+const cycle = calendar.getSexagenaryCycle(2025);
 console.log(`Cycle: ${cycle.cycleName}`); // e.g., "Yǐ-Sì"
 ```
+
+Years are numbered by the Gregorian year in which they start, as in `Intl`, and months
+by their position. 2025 has a leap sixth month, so it has 13 months and the seventh month
+is at position 8 (`month()` 7). `format('MMMM')` names the leap month.
+
+The Korean calendar (Dangi) works the same way, with `DangiCalendarSystem`. Both need the
+ICU data of the runtime, which browsers and Node.js include; without it they throw. They
+cover the Gregorian years 2 to 4000.
 
 **Key Features:**
 - 🌗 Lunisolar calendar (lunar months with solar year alignment)
@@ -919,6 +929,8 @@ results on purpose. Check these points before you update:
 | `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
 | In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year. Months are still numbered from Nisan: Tishri is `month()` 6 and prints as `07`, while ICU calls it month 1 |
 | Amazigh leap years followed two rules that disagreed | A year is leap if the Gregorian year it starts in is leap. Dates after the second month can move by one day |
+| Chinese years were numbered from 2637 BCE (4662) and dates were approximate | Years are numbered by the Gregorian year in which they start (2025) and dates equal ICU. The cyclic name is available: `dayjs.getRegisteredCalendarSystem('chinese').getSexagenaryCycle(2025).cycleName` is `Yǐ-Sì` |
+| Chinese months were numbered 1 to 12 | By position, so after a leap month the numbers move by one, and a year can have 13 |
 | Impossible values gave wrong dates, `NaN` or a loop without end | Conversions throw a `RangeError`, objects become invalid |
 | In TypeScript, `CalendarSystemBase` was a named export, which the JavaScript did not have | `import CalendarSystemBase from '…/calendarSystems/CalendarSystemBase'` |
 | With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |

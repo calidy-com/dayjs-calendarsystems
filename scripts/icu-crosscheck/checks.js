@@ -22,6 +22,8 @@ const CALENDARS = [
   { id: 'persian', name: 'persian', className: 'PersianCalendarSystem', from: 1899, to: 2101, leap: 366 },
   { id: 'hebrew', name: 'hebrew', className: 'HebrewCalendarSystem', from: 1899, to: 2101, leap: 383 },
   { id: 'ethiopic', name: 'ethiopic', className: 'EthiopianCalendarSystem', from: 1899, to: 2101, leap: 366 },
+  { id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383 },
+  { id: 'dangi', name: 'dangi', className: 'DangiCalendarSystem', from: 1899, to: 2101, leap: 383 },
 ];
 
 const TIME_ZONES = [

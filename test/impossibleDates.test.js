@@ -13,6 +13,8 @@ import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
 import AmazighCalendarSystem from "../src/calendarSystems/AmazighCalendarSystem";
 import MarsCalendarSystem from "../src/calendarSystems/MarsCalendarSystem";
+import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
+import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
 import CalendarSystemBase from "../src/calendarSystems/CalendarSystemBase";
 import { jd_to_persiana, persiana_to_jd } from "../src/calendarUtils/fourmilabCalendar";
 
@@ -23,6 +25,8 @@ const SYSTEMS = {
   ethiopian: new EthiopianCalendarSystem(),
   amazigh: new AmazighCalendarSystem(),
   mars: new MarsCalendarSystem(),
+  chinese: new ChineseCalendarSystem(),
+  dangi: new DangiCalendarSystem(),
 };
 const IMPOSSIBLE = [NaN, Infinity, -Infinity, 1e15, -1e15];
 
@@ -41,6 +45,8 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
     utc: dayjs.utc("2026-09-22T10:20").toCalendarSystem(name),
     zone: dayjs.tz("2026-09-22T10:20", "Asia/Tehran").toCalendarSystem(name),
   };
+  // These read astronomical data, for the years 1 to 4000.
+  const fromIntl = name === "chinese" || name === "dangi";
   const { year, month } = system.convertFromGregorian(new Date(2026, 8, 22));
 
   test.each([...IMPOSSIBLE, 1.5, null, undefined])("conversions reject %p", (value) => {
@@ -118,7 +124,7 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
   });
 
   test("far dates are exact or invalid, and come back", () => {
-    [100000, -100000, 1e7, -1e7, 1e12].forEach((n) => {
+    [20000, -20000, 100000, -100000, 1e7, -1e7, 1e12].forEach((n) => {
       const date = objects.utc.startOf("month");
       const far = date.add(n, "month");
       if (far.isValid()) {
@@ -128,7 +134,7 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
         expect([n, days]).toEqual([n, name === "mars" ? expect.any(Number) : 0]);
         expect(days).toBeLessThanOrEqual(4);
       } else {
-        expect(Math.abs(n)).toBeGreaterThan(100000);
+        expect(Math.abs(n)).toBeGreaterThan(fromIntl ? 20000 : 100000);
       }
     });
   });
@@ -139,8 +145,15 @@ describe.each(Object.entries(SYSTEMS))("%s", (name, system) => {
     }
   });
 
-  test("the first and the last day of Date convert both ways", () => {
-    [-8.64e15 + 2 * 864e5, 8.64e15 - 2 * 864e5].forEach((time) => {
+  test("the first and the last day that are supported convert both ways", () => {
+    const range = fromIntl
+      ? [Date.UTC(1, 1, 20) - 1900 * 365.2425 * 864e5, Date.UTC(4000, 11, 31)]
+      : [-8.64e15 + 2 * 864e5, 8.64e15 - 2 * 864e5];
+    if (fromIntl) {
+      expect(() => dayjs.utc(8e15).toCalendarSystem(name)).toThrow(RangeError);
+      expect(() => dayjs.utc(-8e15).toCalendarSystem(name)).toThrow(RangeError);
+    }
+    range.forEach((time) => {
       const date = dayjs.utc(time).startOf("day");
       const native = date.toCalendarSystem(name);
       expect(Number.isInteger(native.year())).toBe(true);

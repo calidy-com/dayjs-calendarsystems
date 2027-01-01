@@ -15,18 +15,17 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
     locale: string;
     monthNamesLocalized: string[];
 
-    constructor(locale?: string);
+    constructor(locale?: string, intlCalendar?: string);
 
     convertFromGregorian(date: Date | DateLikeObject | DayjsLikeObject | string | number | undefined | null): { year: number; month: number; day: number; };
-    convertToGregorian(chineseYear: number, chineseMonth: number, chineseDay: number, hour?: number, minute?: number, second?: number, millisecond?: number): { year: number; month: number; day: number; };
-    approximateConversion(date: Date): { year: number; month: number; day: number; };
+    /** `year` is the Gregorian year in which the year starts, `month` a 0-based position. */
+    convertToGregorian(year: number, month: number, day: number): { year: number; month: number; day: number; };
     convertFromJulian(julianDay: number): [ number, number, number ];
     convertToJulian(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): number;
     isLeapYear(year?: number | null): boolean;
     daysInMonth(year: number, month: number): number;
     getSexagenaryCycle(year: number): SexagenaryCycle;
     getZodiacAnimal(year: number): string;
-    monthNames(locale?: string, calendar?: string, firstMonthName?: string): string[];
+    monthNames(locale?: string, calendar?: string, firstMonthName?: string, calendarYear?: number): string[];
     getLocalizedMonthName(monthIndex: number): string;
-    localeOverride(locale: string): { gregorianMonths: string[]; months: string[]; monthsShort: string[]; };
 }

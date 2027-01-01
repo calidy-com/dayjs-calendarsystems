@@ -26,6 +26,7 @@ const createCache = (limit) => {
 // formatter keeps the time zone that the process had when it was created.
 const cachedFormatter = createCache(100);
 const cachedMonthNames = createCache(200);
+const cachedNamesOfYears = createCache(500);
 
 const monthFormatter = (locale) =>
   cachedFormatter(
@@ -56,6 +57,11 @@ export function getLocalizedMonthName(monthIndex, locale = "en") {
 /** Name of the month of a local date in a calendar that `Intl` knows. */
 export function getMonthName(locale, calendar, date) {
   return formatMonth(`${locale}-u-ca-${calendar}`, date);
+}
+
+/** Month names that depend on the year. `create` makes them if they are not in the cache. */
+export function getMonthNamesOfYear(locale, calendar, year, create) {
+  return [...cachedNamesOfYears(`${locale}-${calendar}-${year}`, create)];
 }
 
 function getMonthNames(locale, calendar = "persian") {

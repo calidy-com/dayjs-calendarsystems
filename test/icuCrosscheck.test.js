@@ -12,6 +12,8 @@ import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
+import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
+import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
 
 const { hasCalendar, icuMonths } = require("../scripts/icu-crosscheck/oracle");
 const checks = require("../scripts/icu-crosscheck/checks");
@@ -21,6 +23,8 @@ const SYSTEMS = {
   persian: new PersianCalendarSystem(),
   hebrew: new HebrewCalendarSystem(),
   ethiopic: new EthiopianCalendarSystem(),
+  chinese: new ChineseCalendarSystem(),
+  dangi: new DangiCalendarSystem(),
 };
 
 /** `{ "islamic-umalqura: daysInMonth": "3 of 4331, e.g. …" }`; empty when all agree. */
