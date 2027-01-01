@@ -30,7 +30,11 @@ import {
   julianToDay,
 } from "../calendarUtils/dayNumbers";
 import { checkDate, checkMonth, checkValid } from "../calendarUtils/guards";
-import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
+import {
+  generateMonthNames,
+  getMonthName,
+  getMonthNamesOfYear,
+} from "../calendarUtils/IntlUtils";
 import { lunisolarYear } from "../calendarUtils/lunisolarYears";
 
 // Heavenly Stems (Tiān Gān) - 天干
@@ -204,14 +208,14 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
     if (calendar !== this.intlCalendar) {
       return generateMonthNames(locale, calendar, firstMonthName);
     }
-    return lunisolarYear(calendar, year).map(({ start }) => {
-      const date = dayToGregorian(start);
-      return getMonthName(
-        locale,
-        calendar,
-        new Date(date.year, date.month, date.day)
-      );
-    });
+    return getMonthNamesOfYear(locale, calendar, year, () =>
+      lunisolarYear(calendar, year).map(({ start }) => {
+        const { year: y, month, day } = dayToGregorian(start);
+        const date = new Date(2000, 0, 1, 12);
+        date.setFullYear(y, month, day); // new Date() reads the years 0–99 as 1900–1999
+        return getMonthName(locale, calendar, date);
+      })
+    );
   }
 
   /**
