@@ -83,7 +83,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     // Adjust month and day based on dayOfYear
     const daysInMonths = [
       31,
-      calendarYear % 4 === 0 ? 29 : 28,
+      this.isLeapYear(calendarYear) ? 29 : 28,
       31,
       30,
       31,
@@ -170,9 +170,9 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     if (year === null) {
       year = this.$y;
     }
-    // Amazigh calendar follows Julian calendar leap year rules (every 4 years, no exceptions)
-    // Convert to Gregorian year to determine leap year
-    const adjustedYear = year + 950;
+    // Yennayer is always 14 January here, so a year has the length of the
+    // Gregorian year it starts in.
+    const adjustedYear = year - 950;
     return (
       (adjustedYear % 4 === 0 && adjustedYear % 100 !== 0) ||
       adjustedYear % 400 === 0
@@ -271,7 +271,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     // Determine the Amazigh month and day from the day of the year
     const daysInAmazighMonths = [
       31,
-      amazighYear % 4 === 0 ? 29 : 28,
+      this.isLeapYear(amazighYear) ? 29 : 28,
       31,
       30,
       31,

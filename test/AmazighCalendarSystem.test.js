@@ -102,8 +102,27 @@ describe("AmazighCalendarSystem", () => {
 
     test("should handle century years correctly", () => {
       // Century years: divisible by 100 but not 400 are not leap years
-      expect(amazighCalendar.isLeapYear(2950)).toBe(false); // 2000 Gregorian (leap year)
+      expect(amazighCalendar.isLeapYear(2950)).toBe(true); // 2000 Gregorian (leap year)
       expect(amazighCalendar.isLeapYear(2850)).toBe(false); // 1900 Gregorian (not leap year)
+    });
+  });
+
+  describe("Month lengths", () => {
+    test("equal the distance between month starts, in both directions", () => {
+      for (let year = 2850; year <= 3050; year++) {
+        const date = new Date(year - 950, 0, 14);
+        for (let month = 0; month < 12; month++) {
+          const length = amazighCalendar.daysInMonth(year, month);
+          expect(amazighCalendar.convertFromGregorian(date)).toEqual({ year, month, day: 1 });
+          date.setDate(date.getDate() + length - 1); // the last day
+          expect(amazighCalendar.convertToGregorian(year, month, length)).toEqual({
+            year: date.getFullYear(),
+            month: date.getMonth(),
+            day: date.getDate(),
+          });
+          date.setDate(date.getDate() + 1);
+        }
+      }
     });
   });
 
