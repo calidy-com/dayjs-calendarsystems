@@ -610,8 +610,13 @@ export default (options, dayjsClass, dayjsFactory) => {
             );
           case "month":
             return edgeOfMonth($M);
-          case "week": {
-            const weekStart = date.$locale().weekStart || 0;
+          case "week":
+          case "isoweek": {
+            // The plugin isoWeek sets the date, which is not exact where two days have the same
+            // one, as on Mars. Without the plugin the unit is unknown.
+            const isIso = unit === "isoweek";
+            if (isIso && !date.isoWeekday) return this.clone();
+            const weekStart = isIso ? 1 : date.$locale().weekStart || 0;
             const gap = ($W - weekStart + 7) % 7;
             return addDays(date, isStart ? -gap : 6 - gap, time);
           }
