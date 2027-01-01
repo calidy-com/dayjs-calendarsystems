@@ -1,289 +1,100 @@
-# Mars Calendar System (Darian Calendar)
+# Mars Calendar (Darian)
 
-> ⚠️ **Experimental — known inaccuracies.** Mars dates convert back to Earth dates 1 or 2 days
-> early, and `startOf('month')` does not return day 1. Do not use it where dates must be right.
-> See [issue #25](https://github.com/calidy-com/dayjs-calendarsystems/issues/25).
-
-## Overview
-
-The Mars Calendar System implements the **Darian calendar**, a proposed timekeeping system for Mars designed by aerospace engineer Thomas Gangale in 1985. This calendar is based on the Martian sol (solar day) and the Martian vernal equinox year, making it ideal for future human settlers on Mars.
-
-## Key Facts
-
-### Time Units
-- **Sol (Martian day)**: 24 hours, 39 minutes, 35.244 seconds (Earth time) = 88,775.244 seconds
-- **Conversion factor**: 1 sol = 1.0274912517 Earth days
-- **Mars year**: 668.5907 sols = 686.9711 Earth days
-
-### Calendar Structure
-- **24 months per year** (alternating Latin/Sanskrit zodiac constellation names)
-- **Most months**: 28 sols
-- **Short months**: 27 sols (months 6, 12, 18, and 24)
-- **Leap years**: 669 sols (month 24 has 28 sols instead of 27)
-- **Non-leap years**: 668 sols
-
-### Epoch
-- **Date**: December 29, 1873 at 12:09 UTC
-- **Mars Year**: 0
-- **Significance**: Chosen to align with historical Mars observations
-
-## Month Names
-
-The Darian calendar uses 24 months with names alternating between Latin and Sanskrit names of zodiac constellations:
-
-| # | Latin Name | Sanskrit Name | Sols (Normal) | Sols (Leap*) |
-|---|------------|---------------|---------------|--------------|
-| 1 | Sagittarius | — | 28 | 28 |
-| 2 | — | Dhanus | 28 | 28 |
-| 3 | Capricornus | — | 28 | 28 |
-| 4 | — | Makara | 28 | 28 |
-| 5 | Aquarius | — | 28 | 28 |
-| 6 | — | Kumbha | **27** | **27** |
-| 7 | Pisces | — | 28 | 28 |
-| 8 | — | Mina | 28 | 28 |
-| 9 | Aries | — | 28 | 28 |
-| 10 | — | Mesha | 28 | 28 |
-| 11 | Taurus | — | 28 | 28 |
-| 12 | — | Rishabha | **27** | **27** |
-| 13 | Gemini | — | 28 | 28 |
-| 14 | — | Mithuna | 28 | 28 |
-| 15 | Cancer | — | 28 | 28 |
-| 16 | — | Karka | 28 | 28 |
-| 17 | Leo | — | 28 | 28 |
-| 18 | — | Simha | **27** | **27** |
-| 19 | Virgo | — | 28 | 28 |
-| 20 | — | Kanya | 28 | 28 |
-| 21 | Libra | — | 28 | 28 |
-| 22 | — | Tula | 28 | 28 |
-| 23 | Scorpius | — | 28 | 28 |
-| 24 | — | Vrishika | **27** | **28** |
-
-\* In leap years, Vrishika (month 24) has 28 sols instead of 27.
-
-## Leap Year Rules
-
-A Mars year is a leap year if:
-- The year is **odd-numbered** (1, 3, 5, 7, ...), OR
-- The year is **divisible by 10** (10, 20, 30, ...)
-- **EXCEPT** years divisible by 100 (unless also divisible by 500)
-
-### Examples
-- Year 1: **Leap** (odd)
-- Year 2: Not leap (even, not divisible by 10)
-- Year 10: **Leap** (divisible by 10)
-- Year 100: Not leap (divisible by 100, not by 500)
-- Year 500: **Leap** (divisible by 500)
-
-## Installation & Usage
-
-### Basic Setup
+The Darian calendar is a proposal by the aerospace engineer Thomas Gangale for dates on Mars.
+This page says what the plugin calculates, what it was checked against and where its limits are.
 
 ```javascript
 import dayjs from 'dayjs';
 import calendarSystems from '@calidy/dayjs-calendarsystems';
 import MarsCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/MarsCalendarSystem';
 
-// Initialize plugins
 dayjs.extend(calendarSystems);
-
-// Register Mars calendar
 dayjs.registerCalendarSystem('mars', new MarsCalendarSystem());
+
+// The day on which Perseverance landed
+const date = dayjs('2021-02-18').toCalendarSystem('mars');
+date.format('D MMMM YYYY');                                   // '13 Sagittarius 0219'
+date.startOf('month').format('YYYY-MM-DD');                   // '0219-01-01'
+date.toCalendarSystem('gregory').format('YYYY-MM-DD');        // '2021-02-18'
+
+// From Mars to Earth. The month is 1-based here.
+dayjs.fromCalendarSystem('mars', 220, 1, 1).format('YYYY-MM-DD'); // '2022-12-25'
 ```
 
-### Convert Current Date to Mars
+## Which sol a day has
+
+A Martian solar day, or sol, lasts 24 hours, 39 minutes and 35.244 seconds, so sols and days on
+Earth do not match one to one. The Mars date of a day on Earth is **the sol at the prime meridian
+of Mars (Airy) at noon of that day**. Noon is in Terrestrial Time, about a minute before noon UTC.
+
+- The time of day does not change the Mars date.
+- Every sol belongs to at least one day on Earth. A Mars date converts to Earth and back to itself.
+- One day of 37 has the same sol as the day before. That sol converts to the first of its two
+  days. `.toCalendarSystem('gregory')` still returns the day from which you started.
+
+`day` and `week` are units of Earth: `.add(1, 'day')` moves one day on Earth, `.diff(date, 'day')`
+counts them, and `.day()` and `dddd` are the weekday on Earth. `month` and `year` are units of Mars.
+
+For the sol at an exact moment, use the Mars Sol Date:
 
 ```javascript
-const now = dayjs();
-const marsDate = now.toCalendarSystem('mars');
+const mars = dayjs.getRegisteredCalendarSystem('mars');
+const landing = mars.julianDayToMSD(Date.UTC(2021, 1, 18, 20, 55) / 86400000 + 2440587.5);
+Math.floor(landing);        // 52304
+mars.msdToDarian(landing);  // { year: 219, month: 0, day: 13 }
 
-console.log(`Mars Year: ${marsDate.$y}`);
-console.log(`Mars Month: ${marsDate.$M + 1}`); // +1 because 0-indexed
-console.log(`Mars Sol: ${marsDate.$D}`);
-console.log(`Formatted: ${marsDate.format('YYYY-MM-DD')}`);
+// Sols between two Mars dates
+mars.darianToMSD(219, 0, 13) - mars.darianToMSD(214, 11, 13); // 3035, from Curiosity to Perseverance
 ```
 
-### Convert Specific Dates
+The formula is that of NASA's Mars24 and takes Terrestrial Time. With UTC, as above, the result is
+about a minute early.
 
-```javascript
-// Convert January 1, 2024 to Mars calendar
-const earthDate = dayjs('2024-01-01');
-const marsDate = earthDate.toCalendarSystem('mars');
+## The calendar
 
-console.log(marsDate.format('YYYY-MM-DD')); // e.g., "0119-07-12"
-```
+- **Year 0** starts on 11 March 1609, at about 18:41 UTC. It is the year of the first observations of Mars with a
+  telescope, and the epoch that Gangale chose in 2002.
+- **Year**: 668 sols, or 669 in a leap year. A year is leap if it is odd or divisible by 10, but not if
+  it is divisible by 100, unless it is divisible by 500. The same rules go on before year 0.
+- **Months**: 24. Each has 28 sols, except the 6th, 12th, 18th and 24th, which have 27. The 24th has 28
+  in a leap year.
+- **Week**: 7 sols that start again every month. `mars.weekdayName(date.date())` returns the name of the sol.
 
-### Convert Mars Date to Earth Date
+| Month | | Month | | Month | | Month | |
+|---|---|---|---|---|---|---|---|
+| 1 | Sagittarius | 7 | Pisces | 13 | Gemini | 19 | Virgo |
+| 2 | Dhanus | 8 | Mina | 14 | Mithuna | 20 | Kanya |
+| 3 | Capricornus | 9 | Aries | 15 | Cancer | 21 | Libra |
+| 4 | Makara | 10 | Mesha | 16 | Karka | 22 | Tula |
+| 5 | Aquarius | 11 | Taurus | 17 | Leo | 23 | Scorpius |
+| 6 | Kumbha | 12 | Rishabha | 18 | Simha | 24 | Vrishika |
 
-```javascript
-// Create a Mars date and convert to Gregorian
-const marsDate = dayjs.fromCalendarSystem('mars', 100, 5, 15); // Year 100, Month 6, Sol 15
-const earthDate = marsDate.toCalendarSystem('gregory');
+Sols of the week: Sol Solis, Sol Lunae, Sol Martis, Sol Mercurii, Sol Jovis, Sol Veneris, Sol Saturni.
 
-console.log(earthDate.format('YYYY-MM-DD'));
-```
+In 2006 Gangale proposed other leap years for the far future. They give the same dates until the Mars
+year 500 ends, in 2551.
 
-### Get Month Names
+## What it was checked against
 
-```javascript
-const marsCalendar = dayjs.getRegisteredCalendarSystem('mars');
-const monthNames = marsCalendar.monthNames();
+- The [important dates in Martian history](https://en.wikipedia.org/wiki/Darian_calendar#Important_dates_in_Martian_history)
+  on Wikipedia: 43 of the 45 events have the same Darian date and Mars Sol Date. The other two contradict
+  themselves in that table: one repeats the Mars Sol Date of another event, and one has a Darian date that
+  is not the one of its own sol number.
+- The example of [Date::Darian::Mars](https://metacpan.org/pod/Date::Darian::Mars), an implementation in Perl.
+- Every day from 1800 to 2200: no sol is missing, and every date converts back.
 
-console.log(monthNames[0]);  // "Sagittarius"
-console.log(monthNames[23]); // "Vrishika"
-```
+There is no time of day on Mars: hours and minutes are those of the Day.js object.
 
-### Check Leap Years
+## From version 2
 
-```javascript
-const marsDate = dayjs('2024-01-01').toCalendarSystem('mars');
-const isLeap = marsDate.isLeapYear();
-
-console.log(`Mars year ${marsDate.$y} is ${isLeap ? 'a leap year' : 'not a leap year'}`);
-```
-
-### Calculate Sols Between Dates
-
-```javascript
-// Calculate sols since Mars Perseverance landing
-const landing = dayjs('2021-02-18').toCalendarSystem('mars');
-const today = dayjs().toCalendarSystem('mars');
-
-const solsSinceLanding = today.diff(landing, 'day');
-console.log(`Sols since landing: ${solsSinceLanding}`);
-```
-
-## Real-World Examples
-
-### Mars Mission Dates
-
-```javascript
-const missions = [
-  { name: 'Viking 1', date: '1976-07-20' },
-  { name: 'Curiosity', date: '2012-08-06' },
-  { name: 'Perseverance', date: '2021-02-18' },
-];
-
-missions.forEach(mission => {
-  const marsDate = dayjs(mission.date).toCalendarSystem('mars');
-  console.log(`${mission.name} landed on Mars Year ${marsDate.$y}, ` +
-              `Month ${marsDate.$M + 1}, Sol ${marsDate.$D}`);
-});
-```
-
-### Plan a Mars Mission
-
-```javascript
-// Plan a mission for 2030
-const missionDate = dayjs('2030-06-15').toCalendarSystem('mars');
-
-console.log(`Mission Date (Earth): June 15, 2030`);
-console.log(`Mission Date (Mars): Year ${missionDate.$y}, ` +
-            `${missionDate.$locale().months[missionDate.$M]} ${missionDate.$D}`);
-```
-
-### Calculate Mission Duration
-
-```javascript
-const launchDate = dayjs('2026-08-01').toCalendarSystem('mars');
-const returnDate = dayjs('2028-10-15').toCalendarSystem('mars');
-
-const missionDurationSols = returnDate.diff(launchDate, 'day');
-const missionDurationYears = returnDate.diff(launchDate, 'year');
-
-console.log(`Mission duration: ${missionDurationSols} sols (${missionDurationYears} Mars years)`);
-```
-
-## Cross-Calendar Conversions
-
-```javascript
-// Convert between different calendar systems via Mars
-const gregorianDate = dayjs('2024-03-20');
-
-// Gregorian -> Mars
-const marsDate = gregorianDate.toCalendarSystem('mars');
-
-// Mars -> Persian
-const persianDate = marsDate.toCalendarSystem('persian');
-
-// Mars -> Hijri
-const hijriDate = marsDate.toCalendarSystem('hijri');
-
-console.log('Gregorian:', gregorianDate.format('YYYY-MM-DD'));
-console.log('Mars:', marsDate.format('YYYY-MM-DD'));
-console.log('Persian:', persianDate.format('YYYY-MM-DD'));
-console.log('Hijri:', hijriDate.format('YYYY-MM-DD'));
-```
-
-## Technical Details
-
-### Mars Sol Date (MSD)
-
-The Mars Sol Date is a running count of sols since the epoch, similar to Julian Day Numbers for Earth.
-
-**Formula**:
-```
-MSD = (JD − 2451549.5) / 1.0274912517 + 44796.0 − 0.0009626
-```
-
-Where:
-- `JD` = Julian Day Number (Terrestrial Time)
-- `MSD` = Mars Sol Date
-
-### Darian Calendar Conversion
-
-The implementation uses the MSD as an intermediary:
-
-1. **Gregorian → Mars**: Gregorian → Julian Day → MSD → Darian Calendar
-2. **Mars → Gregorian**: Darian Calendar → MSD → Julian Day → Gregorian
-
-### Accuracy
-
-- Round-trip conversions (Gregorian → Mars → Gregorian) are 1 or 2 days early
-- MSD calculations are accurate to within 0.001 sol
-- Leap year calculations follow the official Darian calendar specification
+Version 2 counted years from 1873, so 2024 was the year 79. Its dates converted back to Earth one or two
+days early, and `startOf('month')` did not return day 1. Convert stored Mars dates again from their date
+on Earth.
 
 ## References
 
-- **Gangale, T. (2006)**: "The Architecture of Time, Part 2: The Darian System for Mars"
-- **Wikipedia**: [Darian calendar](https://en.wikipedia.org/wiki/Darian_calendar)
-- **Wikipedia**: [Timekeeping on Mars](https://en.wikipedia.org/wiki/Timekeeping_on_Mars)
-- **NASA GISS**: Mars24 Sunclock Technical Notes
-- **Ops-Alaska**: The Darian Calendar for Mars
-
-## Weekdays on Mars
-
-The Darian calendar includes a 7-day week cycle with Latin day names:
-
-- **Sol Solis** - Sunday equivalent
-- **Sol Lunae** - Monday equivalent
-- **Sol Martis** - Tuesday equivalent (Mars day!)
-- **Sol Mercurii** - Wednesday equivalent
-- **Sol Jovis** - Thursday equivalent
-- **Sol Veneris** - Friday equivalent
-- **Sol Saturni** - Saturday equivalent
-
-## Fun Facts
-
-🔴 A person who is 30 years old on Earth would be about **16 Mars years old**!
-
-🌅 A "day" (sol) on Mars is only 2.75% longer than an Earth day, making it easy to adapt to.
-
-📅 The Darian calendar's epoch was chosen to coincide with the birth date of astronomer Carl Otto Lampland, who made significant observations of Mars.
-
-🚀 NASA missions to Mars often use "Sol" numbering, counting from landing day as Sol 0.
-
-⏰ Mars has seasons like Earth, but each season is nearly twice as long because a Mars year is 687 Earth days.
-
-## Contributing
-
-If you have suggestions for improving the Mars calendar implementation or want to add features like:
-- Mars time zones (based on longitude)
-- Seasonal markers
-- Opposition dates
-- Solar longitude calculations
-
-Please submit a pull request or open an issue!
-
-## License
-
-See the main project [LICENSE.md](LICENSE.md) file for license information.
+- Allison, M. and McEwen, M. (2000), "A post-Pathfinder evaluation of areocentric solar coordinates with
+  improved timing recipes for Mars seasonal/diurnal climate studies", *Planetary and Space Science* 48
+- [Mars24, algorithm and worked examples](https://www.giss.nasa.gov/tools/mars24/help/algorithm.html), NASA GISS
+- Gangale, T. (2006), "The Architecture of Time, Part 2: The Darian System for Mars", SAE 2006-01-2249
+- [Darian calendar](https://en.wikipedia.org/wiki/Darian_calendar), Wikipedia

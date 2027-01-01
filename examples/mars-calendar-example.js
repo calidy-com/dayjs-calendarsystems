@@ -65,14 +65,15 @@ const perseveranceLanding = dayjs('2021-02-18');
 const perseveranceMars = perseveranceLanding.toCalendarSystem('mars');
 const currentMars = dayjs().toCalendarSystem('mars');
 
-const solsSinceLanding = currentMars.diff(perseveranceMars, 'day');
+const toSol = (date) => marsCalendar.darianToMSD(date.$y, date.$M, date.$D);
+const solsSinceLanding = toSol(currentMars) - toSol(perseveranceMars);
 const earthDaysSinceLanding = dayjs().diff(perseveranceLanding, 'day');
 
 console.log(`Landing Date (Earth): ${perseveranceLanding.format('MMMM D, YYYY')}`);
 console.log(`Landing Date (Mars): ${marsCalendar.getLocalizedMonthName(perseveranceMars.$M)} ${perseveranceMars.$D}, Year ${perseveranceMars.$y}`);
 console.log(`Sols since landing: ${solsSinceLanding}`);
 console.log(`Earth days since landing: ${earthDaysSinceLanding}`);
-console.log(`Difference: ${solsSinceLanding - earthDaysSinceLanding} extra Earth days`);
+console.log(`Difference: ${earthDaysSinceLanding - solsSinceLanding} more days than sols`);
 
 // Example 4: Leap years on Mars
 console.log('\n📆 Example 4: Mars Leap Years');
@@ -88,18 +89,18 @@ testYears.forEach(year => {
 });
 
 // Example 5: Mars month lengths
-console.log('\n📊 Example 5: Mars Month Lengths (Year 0 vs Year 1)');
+console.log('\n📊 Example 5: Mars Month Lengths (Year 2 vs Year 1)');
 console.log('─'.repeat(60));
 
-console.log('Month | Name           | Sols (Y0) | Sols (Y1 Leap)');
+console.log('Month | Name           | Sols (Y2) | Sols (Y1 Leap)');
 console.log('------|----------------|-----------|---------------');
 for (let month = 0; month < 24; month++) {
   const monthName = marsCalendar.getLocalizedMonthName(month).padEnd(14);
-  const solsYear0 = marsCalendar.daysInMonth(0, month);
+  const solsYear2 = marsCalendar.daysInMonth(2, month);
   const solsYear1 = marsCalendar.daysInMonth(1, month);
   const monthNum = (month + 1).toString().padStart(2);
 
-  console.log(`  ${monthNum}  | ${monthName} |    ${solsYear0}     |      ${solsYear1}`);
+  console.log(`  ${monthNum}  | ${monthName} |    ${solsYear2}     |      ${solsYear1}`);
 }
 
 // Example 6: Convert your birthday to Mars
@@ -145,7 +146,7 @@ console.log('─'.repeat(60));
 const missionLaunch = dayjs('2030-07-15');
 const missionLanding = missionLaunch.add(7, 'month'); // ~7 months travel time
 const missionDuration = 500; // 500 sols on Mars
-const missionReturn = missionLanding.add(missionDuration, 'day');
+const missionReturn = missionLanding.add(Math.round(missionDuration * 1.0274912517), 'day');
 
 const launchMars = missionLaunch.toCalendarSystem('mars');
 const landingMars = missionLanding.toCalendarSystem('mars');
@@ -165,13 +166,13 @@ console.log(`Total Mission: ${missionReturn.diff(missionLaunch, 'month')} Earth 
 console.log('\n📜 Example 9: Mars Calendar Epoch');
 console.log('─'.repeat(60));
 
-const epochDate = dayjs('1873-12-29T12:09:00Z');
+const epochDate = dayjs('1609-03-12');
 const epochMars = epochDate.toCalendarSystem('mars');
 
 console.log('Mars Calendar Epoch:');
-console.log(`Earth Date: ${epochDate.format('MMMM D, YYYY [at] HH:mm [UTC]')}`);
+console.log(`Earth Date: ${epochDate.format('MMMM D, YYYY')}`);
 console.log(`Mars Date: ${marsCalendar.getLocalizedMonthName(epochMars.$M)} ${epochMars.$D}, Year ${epochMars.$y}`);
-console.log(`Significance: Birth date of astronomer Carl Otto Lampland`);
+console.log('Significance: Year of the first observations of Mars with a telescope');
 
 // Example 10: Time difference demonstration
 console.log('\n⏰ Example 10: Sol vs. Day Length Comparison');

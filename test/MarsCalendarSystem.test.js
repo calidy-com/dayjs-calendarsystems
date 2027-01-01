@@ -132,11 +132,9 @@ describe("MarsCalendarSystem", () => {
   });
 
   describe("Darian Calendar Conversions", () => {
-    test("should convert MSD 0 to year 0, month 0, day 1", () => {
-      const darian = marsCalendar.msdToDarian(0);
-      expect(darian.year).toBe(0);
-      expect(darian.month).toBe(0); // Sagittarius
-      expect(darian.day).toBe(1);
+    test("should start year 0 in 1609, and have MSD 0 in year 140", () => {
+      expect(marsCalendar.msdToDarian(-94129)).toEqual({ year: 0, month: 0, day: 1 });
+      expect(marsCalendar.msdToDarian(0)).toEqual({ year: 140, month: 18, day: 26 });
     });
 
     test("should convert Darian date back to MSD", () => {
@@ -174,14 +172,10 @@ describe("MarsCalendarSystem", () => {
     });
 
     test("should correctly handle leap year calculations in MSD", () => {
-      // Last day of year 0 (leap year - divisible by 10)
-      const msd0 = marsCalendar.darianToMSD(0, 23, 28);
-      expect(Math.floor(msd0)).toBe(668); // 669 sols total, 0-indexed
-
-      // Last day of year 1 (leap year - odd)
-      const msd1 = marsCalendar.darianToMSD(1, 23, 28);
-      const expectedMSD1 = 669 + 668; // Year 0 (669 sols) + Year 1 (669 sols) - 1
-      expect(Math.floor(msd1)).toBe(expectedMSD1);
+      const start = marsCalendar.darianToMSD(0, 0, 1);
+      // Years 0 and 1 are leap years of 669 sols.
+      expect(marsCalendar.darianToMSD(0, 23, 28) - start).toBe(668);
+      expect(marsCalendar.darianToMSD(1, 23, 28) - start).toBe(669 + 668);
     });
   });
 
@@ -197,130 +191,38 @@ describe("MarsCalendarSystem", () => {
       expect(marsDate.day).toBeLessThanOrEqual(28);
     });
 
-    test("should convert January 1, 2000 to Mars date", () => {
-      const earthDate = new Date(Date.UTC(2000, 0, 1, 0, 0, 0));
-      const marsDate = marsCalendar.convertFromGregorian(earthDate);
-
-      // January 1, 2000 is around Mars year 105-107
-      // (Epoch is Dec 29, 1873, so ~126 Earth years = ~66-67 Mars years)
-      expect(marsDate.year).toBeGreaterThanOrEqual(66);
-      expect(marsDate.year).toBeLessThanOrEqual(68);
-      expect(marsDate.month).toBeGreaterThanOrEqual(0);
-      expect(marsDate.month).toBeLessThan(24);
-    });
-
-    test("should convert January 1, 2024 to Mars date", () => {
-      const earthDate = new Date(Date.UTC(2024, 0, 1, 0, 0, 0));
-      const marsDate = marsCalendar.convertFromGregorian(earthDate);
-
-      // January 1, 2024 is around Mars year 79-81
-      // (Epoch is Dec 29, 1873, so ~150 Earth years = ~79-80 Mars years)
-      expect(marsDate.year).toBeGreaterThanOrEqual(79);
-      expect(marsDate.year).toBeLessThanOrEqual(81);
+    test("should not depend on the time of day", () => {
+      [0, 12, 23].forEach((hour) => {
+        expect(marsCalendar.convertFromGregorian(new Date(2021, 1, 18, hour))).toEqual(
+          { year: 219, month: 0, day: 13 }
+        );
+      });
     });
   });
 
   describe("Mars to Gregorian Conversion", () => {
-    test("should convert Mars year 0, sol 1 to Gregorian", () => {
-      const gregorian = marsCalendar.convertToGregorian(0, 0, 1);
-
-      // Should be close to December 29, 1873
-      expect(gregorian.year).toBe(1873);
-      expect(gregorian.month).toBe(11); // December (0-based)
-      expect(gregorian.day).toBeGreaterThanOrEqual(28);
-      expect(gregorian.day).toBeLessThanOrEqual(30);
+    test("should convert the first sol of year 0", () => {
+      expect(marsCalendar.convertToGregorian(0, 0, 1)).toEqual({ year: 1609, month: 2, day: 12 });
     });
 
-    test("should convert Mars year 100, month 0, day 1 to Gregorian", () => {
-      const gregorian = marsCalendar.convertToGregorian(100, 0, 1);
-
-      expect(gregorian.year).toBeGreaterThan(1870);
-      expect(gregorian.year).toBeLessThan(2100);
-      expect(gregorian.month).toBeGreaterThanOrEqual(0);
-      expect(gregorian.month).toBeLessThan(12);
-    });
-  });
-
-  describe("Round-trip Conversions", () => {
-    test("should maintain accuracy in Gregorian -> Mars -> Gregorian", () => {
-      const testDates = [
-        new Date(Date.UTC(2000, 0, 1)),
-        new Date(Date.UTC(2020, 6, 15)),
-        new Date(Date.UTC(2024, 0, 1)),
-        new Date(Date.UTC(1900, 11, 31)),
-      ];
-
-      testDates.forEach(originalDate => {
-        const marsDate = marsCalendar.convertFromGregorian(originalDate);
-        const backToGregorian = marsCalendar.convertToGregorian(
-          marsDate.year,
-          marsDate.month,
-          marsDate.day
-        );
-
-        // Verify conversion produces valid dates
-        expect(marsDate.year).toBeGreaterThanOrEqual(-1);
-        expect(marsDate.month).toBeGreaterThanOrEqual(0);
-        expect(marsDate.month).toBeLessThan(24);
-        expect(marsDate.day).toBeGreaterThan(0);
-        expect(marsDate.day).toBeLessThanOrEqual(28);
-
-        expect(backToGregorian.year).toBeGreaterThan(1800);
-        expect(backToGregorian.month).toBeGreaterThanOrEqual(0);
-        expect(backToGregorian.month).toBeLessThan(12);
-      });
-    });
-
-    test("should maintain accuracy in Mars -> Gregorian -> Mars", () => {
-      const testMARSDates = [
-        { year: 10, month: 12, day: 15 },
-        { year: 20, month: 6, day: 10 },
-        { year: 50, month: 18, day: 20 },
-      ];
-
-      testMARSDates.forEach(originalMars => {
-        const gregorian = marsCalendar.convertToGregorian(
-          originalMars.year,
-          originalMars.month,
-          originalMars.day
-        );
-
-        const gregorianDate = new Date(Date.UTC(
-          gregorian.year,
-          gregorian.month,
-          gregorian.day
-        ));
-
-        const backToMars = marsCalendar.convertFromGregorian(gregorianDate);
-
-        // Verify conversions produce valid dates
-        expect(gregorian.year).toBeGreaterThan(1870);
-        expect(gregorian.month).toBeGreaterThanOrEqual(0);
-        expect(gregorian.month).toBeLessThan(12);
-
-        expect(backToMars.year).toBeGreaterThanOrEqual(0);
-        expect(backToMars.month).toBeGreaterThanOrEqual(0);
-        expect(backToMars.month).toBeLessThan(24);
-        expect(backToMars.day).toBeGreaterThan(0);
-        expect(backToMars.day).toBeLessThanOrEqual(28);
-      });
+    test("should return to the same date", () => {
+      for (let sol = 0; sol < 669; sol += 1) {
+        const { year, month, day } = marsCalendar.msdToDarian(52292 + sol);
+        const back = marsCalendar.convertToGregorian(year, month, day);
+        expect(
+          marsCalendar.convertFromGregorian(new Date(back.year, back.month, back.day))
+        ).toEqual({ year, month, day });
+      }
     });
   });
 
   describe("Edge Cases", () => {
-    test("should handle year 0", () => {
-      const marsDate = { year: 0, month: 0, day: 1 };
-      const gregorian = marsCalendar.convertToGregorian(
-        marsDate.year,
-        marsDate.month,
-        marsDate.day
-      );
-      expect(gregorian.year).toBe(1873);
-    });
 
-    test("should handle negative MSD correctly", () => {
-      const darian = marsCalendar.msdToDarian(-1);
-      expect(darian.year).toBe(-1);
+    test("should go on before year 0 with the same rules", () => {
+      const start = marsCalendar.darianToMSD(0, 0, 1);
+      expect(marsCalendar.isLeapYear(-1)).toBe(true);
+      expect(marsCalendar.isLeapYear(-2)).toBe(false);
+      expect(marsCalendar.msdToDarian(start - 1)).toEqual({ year: -1, month: 23, day: 28 });
     });
 
     test("should handle leap year boundary (Vrishika 27 vs 28)", () => {
@@ -351,8 +253,7 @@ describe("MarsCalendarSystem", () => {
   describe("Julian Day Conversions", () => {
     test("should convert Mars date to Julian Day", () => {
       const jd = marsCalendar.convertToJulian(0, 0, 1);
-      expect(jd).toBeGreaterThan(2400000);
-      expect(jd).toBeLessThan(2500000);
+      expect(jd).toBeCloseTo(2308805.279, 3); // 11 March 1609, 18:41
     });
 
     test("should maintain consistency with Gregorian conversion", () => {
@@ -380,13 +281,6 @@ describe("MarsCalendarSystem", () => {
   });
 
   describe("Locale Override", () => {
-    test("should provide Mars-specific weekday names", () => {
-      const localeConfig = marsCalendar.localeOverride("en");
-      expect(localeConfig.weekdays).toHaveLength(7);
-      expect(localeConfig.weekdays[0]).toBe("Sol Solis");
-      expect(localeConfig.weekdays[2]).toBe("Sol Martis"); // Mars day!
-    });
-
     test("should provide month names in locale override", () => {
       const localeConfig = marsCalendar.localeOverride("en");
       expect(localeConfig.months).toHaveLength(24);

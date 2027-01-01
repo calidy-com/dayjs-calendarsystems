@@ -427,20 +427,26 @@ export default (options, dayjsClass, dayjsFactory) => {
       : toNative(Utils.w(date, instance), instance.$C);
   };
 
-  const atNative = (instance, year, month, day, time) =>
-    atGregorian(
+  const atNative = (instance, year, month, day, time) => {
+    const { $C, $y, $M, $D, $G_y, $G_M, $G_D, $H, $m, $s, $ms } = instance;
+    // Two days on Earth can have the same date on Mars. This keeps the one it has.
+    const isSame = !time && year === $y && month === $M && day === $D;
+    return atGregorian(
       instance,
-      getCalendarSystem(instance.$C).convertToGregorian(
-        year,
-        month,
-        day,
-        instance.$H,
-        instance.$m,
-        instance.$s,
-        instance.$ms,
-      ),
+      isSame
+        ? { year: $G_y, month: $G_M, day: $G_D }
+        : getCalendarSystem($C).convertToGregorian(
+            year,
+            month,
+            day,
+            $H,
+            $m,
+            $s,
+            $ms,
+          ),
       time,
     );
+  };
 
   const addDays = (instance, days, time) =>
     atGregorian(
@@ -568,14 +574,28 @@ export default (options, dayjsClass, dayjsFactory) => {
         const system = getCalendarSystem(date.$C);
         const { $y, $M, $W } = date;
         const unit = Utils.p(units);
-        const edgeOfMonth = (month) =>
-          atNative(
-            date,
+        const edgeOfMonth = (month) => {
+          if (isStart) return atNative(date, $y, month, 1, time);
+          // The last day on Earth, which is not the first one of its sol on Mars.
+          const next = system.normalizeMonth(
             $y,
-            month,
-            isStart ? 1 : system.daysInMonth($y, month),
+            positionOf(system, $y, month) + 1,
+          );
+          const {
+            year,
+            month: nextMonth,
+            day,
+          } = system.convertToGregorian(
+            next.year,
+            monthAt(system, next.year, next.position),
+            1,
+          );
+          return atGregorian(
+            date,
+            { year, month: nextMonth, day: day - 1 },
             time,
           );
+        };
 
         switch (unit) {
           case "year":
