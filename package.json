@@ -11,6 +11,7 @@
   "scripts": {
     "test": "jest",
     "test:icu": "jest --coverage=false icuCrosscheck",
+    "test:types": "tsc -p test/types",
     "crosscheck": "node scripts/icu-crosscheck",
     "lint": "./node_modules/.bin/eslint src/* test/*",
     "prettier": "prettier --write \"docs/**/*.md\"",

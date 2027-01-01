@@ -74,13 +74,41 @@ export default class CalendarSystemBase {
     // );
   }
 
-  localeOverride(locale) {
+  /** 0-based index of the month that starts the year. */
+  get firstMonth() {
+    return 0;
+  }
+
+  /** Number of months in a year. */
+  // eslint-disable-next-line no-unused-vars
+  monthsInYear(calendarYear) {
+    return 12;
+  }
+
+  /**
+   * Number of days in a month (0-based). Calendars that know their month lengths
+   * override this; it is derived from the conversion otherwise.
+   */
+  daysInMonth(calendarYear, calendarMonth) {
+    const start = (year, month) => {
+      const date = this.convertToGregorian(year, month, 1);
+      return Date.UTC(date.year, date.month, date.day) / 86400000;
+    };
+    const nextMonth = (calendarMonth + 1) % this.monthsInYear(calendarYear);
+    const next = start(
+      nextMonth === this.firstMonth ? calendarYear + 1 : calendarYear,
+      nextMonth
+    );
+    return next - start(calendarYear, calendarMonth);
+  }
+
+  /** Month names for a locale. The names can depend on the year (Hebrew). */
+  localeOverride(locale, calendarYear) {
+    const months = this.monthNames(locale, undefined, undefined, calendarYear);
     return {
       gregorianMonths: this.monthNames(locale, "gregory", "January"),
-      months: this.monthNames(locale),
-      monthsShort: this.monthNames(locale).map((month) =>
-        month.substring(0, 3)
-      ),
+      months,
+      monthsShort: months.map((month) => month.substring(0, 3)),
     };
   }
 

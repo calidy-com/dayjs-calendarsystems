@@ -133,6 +133,10 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     return (year % 2 === 1) || (year % 10 === 0);
   }
 
+  monthsInYear() {
+    return SOLS_PER_MONTH.length;
+  }
+
   /**
    * Get the number of sols in a Mars year
    *

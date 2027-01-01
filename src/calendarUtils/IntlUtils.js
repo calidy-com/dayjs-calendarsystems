@@ -25,6 +25,13 @@ export function getLocalizedMonthName(monthIndex, locale = "en") {
   return formattersCache[locale].format(new Date(2023, monthIndex));
 }
 
+/** Name of the month of a local date in a calendar that `Intl` knows. */
+export function getMonthName(locale, calendar, date) {
+  return new Intl.DateTimeFormat(`${locale}-u-ca-${calendar}`, {
+    month: "long",
+  }).format(date);
+}
+
 function getMonthNames(locale, calendar = "persian") {
   const cacheKey = `${locale}-${calendar}`;
 
@@ -36,11 +43,7 @@ function getMonthNames(locale, calendar = "persian") {
         monthNames.push(getLocalizedAmazighMonthName(i, locale));
       } else {
         // For other calendars, use Intl.DateTimeFormat
-      const date = new Date(2023, i, 1);
-      const formatter = new Intl.DateTimeFormat(`${locale}-u-ca-${calendar}`, {
-        month: "long",
-      });
-      monthNames.push(formatter.format(date));
+        monthNames.push(getMonthName(locale, calendar, new Date(2023, i, 1)));
       }
     }
     monthNamesCache[cacheKey] = monthNames;

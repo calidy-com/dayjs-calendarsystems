@@ -508,18 +508,29 @@ console.log(persianDate.format('YYYY-MM-DD')); // "1403-01-01"
 dayjs.fromCalendarSystem('persian', 1403, 1, 1, 14, 30);
 ```
 
-### Set Default Calendar System
+### One Calendar per Instance
+
+A calendar belongs to one Day.js instance. Every other Day.js object, in your code or
+in a library that shares your copy of Day.js, behaves as if the plugin were not there:
+the plugin adds methods to Day.js but replaces none, and never changes a locale.
+
+There is no default calendar, because it would be shared by everything in the process,
+for example by all users of a server. Keep the calendar with the user instead:
 
 ```javascript
-// Set a default calendar system for all new Day.js instances
-dayjs.toCalendarSystem('persian');
+const forUser = (user, date) =>
+  dayjs(date).tz(user.timeZone).toCalendarSystem(user.calendar).locale(user.locale);
+```
 
-// Now all dayjs() calls will use Persian calendar by default
-const now = dayjs();
-console.log(now.format('YYYY-MM-DD')); // Persian date
+### Time Zones
 
-// You can still convert to other systems
-const gregorian = now.toCalendarSystem('gregory');
+With the `utc` and `timezone` plugins, in any order, the native date is the date in the
+zone of the instance:
+
+```javascript
+const date = dayjs.utc('2024-03-20T20:45').toCalendarSystem('persian');
+date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
+date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 ```
 
 ### Get Registered Calendar System
@@ -570,6 +581,13 @@ persianDate.daysInMonth();
 persianDate.diff(otherDate, 'day');
 persianDate.diff(otherDate, 'month');
 ```
+
+Months and years are native ones:
+
+- `add` and `set` keep the day of the month, or take the last day of a shorter month.
+- `month()` is 0-based. Hebrew months count from Nisan, so the Hebrew year starts with
+  month 6 (Tishri); `startOf('year')` is 1 Tishri.
+- Weeks start on the `weekStart` of the locale, as in Day.js.
 
 ---
 
@@ -665,14 +683,12 @@ console.log(hijriDate.format('MMMM')); // Month name in Arabic
 
 ## 🛠️ Creating Custom Calendar Systems
 
-You can easily create your own calendar system by implementing the `CalendarSystemBase` interface:
+Extend `CalendarSystemBase` with the two conversions and the month names:
 
 ```javascript
-class MyCustomCalendarSystem {
-  constructor() {
-    this.name = 'my-custom-calendar';
-  }
+import CalendarSystemBase from '@calidy/dayjs-calendarsystems/calendarSystems/CalendarSystemBase';
 
+class MyCustomCalendarSystem extends CalendarSystemBase {
   /**
    * Convert from your calendar system to Gregorian
    * @param {number} year - Year in your calendar
@@ -709,7 +725,6 @@ class MyCustomCalendarSystem {
     };
   }
 
-  // Optional: Provide month names
   monthNames() {
     return [
       'Month1', 'Month2', 'Month3', 'Month4',
@@ -718,15 +733,19 @@ class MyCustomCalendarSystem {
     ];
   }
 
-  // Optional: Provide weekday names
-  weekdays() {
-    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // Optional: used by isLeapYear()
+  isLeapYear(year) {
+    return year % 4 === 0;
   }
 
-  // Optional: Custom leap year logic
-  isLeapYear(year) {
-    // Your leap year logic
-    return year % 4 === 0;
+  // Optional: number of months in a year (default: 12)
+  monthsInYear(year) {
+    return 12;
+  }
+
+  // Optional: days in a month (0-indexed); derived from convertToGregorian() by default
+  daysInMonth(year, month) {
+    return 30;
   }
 }
 
@@ -809,6 +828,18 @@ function convertToPersian(date: Dayjs): Dayjs {
 ---
 
 ## 🔄 Migration Guide
+
+### From Version 2 to 3
+
+| Version 2 | Version 3 |
+|---|---|
+| `dayjs.toCalendarSystem.setDefault('persian')` set the calendar that `.toCalendarSystem()` used without an argument, for the whole process. `dayjs.toCalendarSystem('persian')` had no effect | Both throw. Call `.toCalendarSystem('persian')` on the instance; without an argument it is Gregorian |
+| `day(n)` set the day of the month | It sets the day of the week, as in Day.js. `date(n)` sets the day of the month |
+| `add(n, 'day')` and `add(n, 'week')` went to midnight | They keep the time of day, as in Day.js |
+| In the Hebrew calendar, `startOf('year')` was 1 Nisan | It is 1 Tishri, the Hebrew New Year |
+| With `tz()` and `utc()`, the native date was the one in the time zone of the process | It is the one in the zone of the instance |
+| `add()`, `startOf()`, `clone()`, `locale()`, `date()` and others were replaced on the Day.js prototype | They are not. Objects without a calendar use the code of Day.js |
+| `.locale()` changed the month names of the shared locale, also for Gregorian dates | It changes only the instance. Gregorian dates use the month names of Day.js |
 
 ### From Other Libraries
 

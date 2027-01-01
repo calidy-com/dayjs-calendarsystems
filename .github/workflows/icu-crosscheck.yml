@@ -35,7 +35,10 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Compare with ICU
-        run: npm run test:icu -- conversionRegressions
+        run: npm run test:icu -- conversionRegressions calendarInstances isolation
         env:
           CI: true
           TZ: ${{ matrix.tz }}
+
+      - name: Check types
+        run: npm run test:types

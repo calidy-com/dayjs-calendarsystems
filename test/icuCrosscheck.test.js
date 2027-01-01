@@ -5,6 +5,8 @@
  *   npm run test:icu
  */
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
 import calendarSystems from "../src/index";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
@@ -32,7 +34,12 @@ const mismatches = (rows) =>
       ])
   );
 
-beforeAll(() => dayjs.extend(calendarSystems));
+beforeAll(() => {
+  dayjs.extend(utc);
+  dayjs.extend(timezone);
+  dayjs.extend(calendarSystems);
+  checks.CALENDARS.forEach(({ id, name }) => dayjs.registerCalendarSystem(name, SYSTEMS[id]));
+});
 
 // A runtime without the calendar would silently compare with Gregorian dates.
 test("this runtime has the calendars that the cross-check needs", () => {
@@ -48,7 +55,14 @@ describe.each(checks.CALENDARS)("$id equals ICU, $from–$to", (calendar) => {
   });
 
   test("dayjs.fromCalendarSystem()", () => {
-    dayjs.registerCalendarSystem(calendar.name, SYSTEMS[calendar.id]);
     expect(mismatches(checks.checkFactory(dayjs, calendar, months))).toEqual({});
+  });
+
+  test("startOf, endOf, add, subtract, daysInMonth and format", () => {
+    expect(mismatches(checks.checkInstances(dayjs, calendar, months))).toEqual({});
+  });
+
+  test("the same in other time zones, with dayjs.tz()", () => {
+    expect(mismatches(checks.checkZones(dayjs, calendar))).toEqual({});
   });
 });

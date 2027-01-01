@@ -29,7 +29,7 @@ import {
   julianToDay,
   nativeToDay,
 } from "../calendarUtils/dayNumbers";
-import { generateMonthNames } from "../calendarUtils/IntlUtils";
+import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 
 // 1 Meskerem 1: 0008-08-27 Gregorian (29 August 8 CE in the Julian calendar).
 const EPOCH = gregorianToDay(8, 7, 27);
@@ -69,11 +69,11 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
     this.julianDayEpoch = dayToJulian(EPOCH);
     this.intlCalendar = "ethiopic";
     this.firstMonthNameEnglish = "Meskerem";
-    this.monthNamesLocalized = generateMonthNames(
-      locale,
-      "ethiopic",
-      "Meskerem"
-    );
+    this.monthNamesLocalized = this.monthNames(locale);
+  }
+
+  monthsInYear() {
+    return ETHIOPIC.months;
   }
 
   /**
@@ -184,7 +184,12 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
   ) {
     // Try to use Intl API first
     try {
-      return generateMonthNames(locale, calendar, firstMonthName);
+      const names = generateMonthNames(locale, calendar, firstMonthName);
+      // generateMonthNames() samples the first day of 12 Gregorian months, none
+      // of which falls in the 5 or 6 days of Pagumen. 2023-09-08 does.
+      return calendar === "ethiopic"
+        ? [...names, getMonthName(locale, calendar, new Date(2023, 8, 8))]
+        : names;
     } catch (e) {
       // Fallback to hardcoded names if Intl API fails
       return ETHIOPIAN_MONTH_NAMES;
@@ -202,20 +207,5 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
       throw new Error("Invalid month index. Ethiopian calendar has 13 months (0-12).");
     }
     return this.monthNamesLocalized[monthIndex] || ETHIOPIAN_MONTH_NAMES[monthIndex];
-  }
-
-  /**
-   * Get locale override for dayjs
-   *
-   * @param {string} locale - Locale code
-   * @returns {object} Locale configuration object
-   */
-  localeOverride(locale) {
-    const months = this.monthNames(locale);
-    return {
-      gregorianMonths: this.monthNames(locale, "gregory", "January"),
-      months: months,
-      monthsShort: months.map((month) => month.substring(0, 3)),
-    };
   }
 }

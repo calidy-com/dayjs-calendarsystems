@@ -105,7 +105,10 @@ function checkInstances(dayjs, calendar, months = icuMonths(calendar.id, calenda
   // Goes through `Date`, so a midnight removed by a DST change is expected
   // wherever `Date` puts it.
   const expected = (n, hour) => wall({ $d: localDate(n, hour) });
-  const endOfDay = (n) => `${isoOf(n)} 23:59`;
+  const endOfDay = (n) => {
+    const { year, month, day } = civil(n);
+    return wall({ $d: new Date(year, month, day, 23, 59, 59, 999) });
+  };
   const byMonth = new Map(months.map((m) => [`${m.year}/${m.month}`, m]));
 
   months.forEach((m, i) => {
@@ -167,6 +170,9 @@ function checkZones(dayjs, calendar, months = icuMonths(calendar.id, 2006, 2037)
       const g = civil(m.start);
       ['00:30', '12:00', '23:30'].forEach((time) => {
         const text = `${g.year}-${pad(g.month + 1)}-${pad(g.day)} ${time}`;
+        // Near a DST change of the process, dayjs.tz() itself shows a wall clock that
+        // is an hour off. Nothing to compare then: the Gregorian day is wrong too.
+        if (dayjs.tz(text, zone).format('YYYY-MM-DD HH:mm') !== text) return;
         const date = () => dayjs.tz(text, zone).toCalendarSystem(calendar.name);
         const label = `${text} ${zone}`;
         tally.check('tz: format()', `${m.year}-${pad(m.month + 1)}-01`, () => date().format('YYYY-MM-DD'), label);

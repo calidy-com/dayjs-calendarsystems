@@ -11,7 +11,7 @@
 
 import CalendarSystemBase from "./CalendarSystemBase";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
-import { generateMonthNames } from "../calendarUtils/IntlUtils";
+import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 
 export default class HebrewCalendarSystem extends CalendarSystemBase {
   constructor(locale = "en") {
@@ -118,8 +118,29 @@ export default class HebrewCalendarSystem extends CalendarSystemBase {
     return CalendarUtils.hebrew_month_days(year, month + 1);
   }
 
-  monthNames(locale = "en", calendar = "hebrew", firstMonthName = "Nisan") {
-    return generateMonthNames(locale, calendar, firstMonthName);
+  // Months are numbered from Nisan, but the year starts with Tishri.
+  get firstMonth() {
+    return 6;
+  }
+
+  monthsInYear(year) {
+    return this.isLeapYear(year) ? 13 : 12;
+  }
+
+  // In a leap year, Adar (11) is Adar I and is followed by Adar II (12).
+  monthNames(
+    locale = "en",
+    calendar = "hebrew",
+    firstMonthName = "Nisan",
+    year = undefined
+  ) {
+    const names = generateMonthNames(locale, calendar, firstMonthName);
+    if (calendar !== "hebrew" || !year || !this.isLeapYear(year)) return names;
+    return [
+      ...names.slice(0, 11),
+      getMonthName(locale, calendar, new Date(2024, 1, 15)), // 6 Adar I 5784
+      getMonthName(locale, calendar, new Date(2024, 2, 15)), // 5 Adar II 5784
+    ];
   }
   getLocalizedMonthName(monthIndex) {
     return this.monthNamesLocalized[monthIndex];
