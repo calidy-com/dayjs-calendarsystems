@@ -1,0 +1,73 @@
+name: Release checks
+
+# Everything that must pass before a version is published. release.yml runs it on the commit
+# that it publishes.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '21', '22', '24']
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Run all tests
+        run: npm test
+        env:
+          CI: true
+
+  package:
+    name: Lint, build and use the package
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build, and check the sizes
+        run: npm run build
+
+      - name: Use the package as npm would publish it
+        run: npm run test:package
+
+      - name: Run the samples in the documentation
+        run: npm run test:docs
+
+  icu:
+    name: ICU
+    uses: ./.github/workflows/icu-crosscheck.yml

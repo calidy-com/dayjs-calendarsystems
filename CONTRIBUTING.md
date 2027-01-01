@@ -146,6 +146,15 @@ npm run test:docs                           # every sample in the documentation,
   [Conventional Commits](https://www.conventionalcommits.org). The changelog and the version number are made from it, so do not edit
   `CHANGELOG.md`. A change that can break programs has a `!`, such as `feat!:`, and an entry in the migration guide.
 
+### Releasing
+
+1. [release-please](https://github.com/googleapis/release-please) keeps a pull request with the next version and its changelog. Its
+   settings are in `release-please-config.json`. GitHub runs no checks on that pull request, and the release does not need them.
+2. Merging it starts the workflow **Release**. It runs all tests, the package and documentation checks, and the complete comparison with
+   ICU on that commit. Only if they all pass, it publishes to npm, and then makes the tag and the GitHub release.
+3. If a job fails for a reason outside the code, run the failed jobs again. If that is not possible, start the workflow by hand
+   on `main` with the version in `package.json`. It runs the same checks, and refuses a version that is on npm or has a tag.
+
 <!-- omit in toc -->
 ## Attribution
 This guide is based on the **contributing-gen**. [Make your own](https://github.com/bttger/contributing-gen)!

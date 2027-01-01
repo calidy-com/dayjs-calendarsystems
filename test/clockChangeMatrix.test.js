@@ -6,7 +6,7 @@
  * change what Day.js shows, from Day.js. No case is skipped.
  *
  * Runs on 1 of 397 instants by default. CI runs everything, one zone of the process at a
- * time: `MATRIX_EVERY=1 MATRIX_ZONE=Europe/London npm run test:matrix`
+ * time: `MATRIX_ZONE=Europe/London npm run test:matrix`
  */
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -44,11 +44,18 @@ dayjs.extend(calendarSystems);
 dayjs.registerCalendarSystem("persian", new PersianCalendarSystem());
 dayjs.registerCalendarSystem("islamic", new HijriCalendarSystem());
 
-const cases = ["persian", "islamic"].flatMap((name) =>
-  processZones.flatMap((processZone) =>
-    TARGET_ZONES.map((zone) => [name, processZone, zone]),
-  ),
-);
+const { MATRIX_TARGET, MATRIX_CALENDAR } = process.env;
+const cases = ["persian", "islamic"]
+  .flatMap((name) =>
+    processZones.flatMap((processZone) =>
+      TARGET_ZONES.map((zone) => [name, processZone, zone]),
+    ),
+  )
+  .filter(
+    ([name, , zone]) =>
+      (!MATRIX_CALENDAR || name === MATRIX_CALENDAR) &&
+      (!MATRIX_TARGET || zone === MATRIX_TARGET),
+  );
 
 test.each(cases)(
   "%s, process in %s, object in %s",
