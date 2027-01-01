@@ -3,7 +3,10 @@ import { Dayjs } from 'dayjs';
 export interface FormatDateOptions extends Omit<Intl.DateTimeFormatOptions, 'calendar' | 'era' | 'numberingSystem' | 'timeZone' | 'timeZoneName'> {
   /** A language of `Intl`, "en" by default. Day.js does not need to have loaded it. */
   locale?: string;
-  /** A calendar of `Intl`, such as "islamic-umalqura". By default, that of the object. */
+  /**
+   * A calendar of `Intl`, such as "islamic-umalqura". By default, that of the object.
+   * "chinese" must be registered under this name, because some months of `Intl` are corrected.
+   */
   calendar?: string;
   /** A numbering system of `Intl`, such as "latn", "arab" or "arabext". */
   numerals?: string;

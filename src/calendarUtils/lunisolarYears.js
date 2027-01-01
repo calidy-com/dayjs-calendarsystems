@@ -39,20 +39,30 @@ const read = (formatter, type, dayNumber) =>
     .find((part) => part.type === type).value;
 
 /**
- * The months of a year: `[{ start, length, name }]`, where `start` is a day
+ * The months of a year: `[{ start, length, name, dayInIntl }]`, where `start` is a day
  * number and `name` is the month in ICU notation, such as "6" or "6bis" for a
- * leap month. The year is the Gregorian year in which it starts.
+ * leap month. `Intl` writes the name of the month for the day `dayInIntl`. The year is the
+ * Gregorian year in which it starts.
+ *
+ * `correct(year, months)` can replace values of ICU.
  */
-export function lunisolarYear(calendar, year) {
+export function lunisolarYear(calendar, year, correct) {
   if (!Number.isInteger(year) || year < FIRST_YEAR || year > LAST_YEAR) {
     throw new RangeError(
       `Invalid year: ${year}. The '${calendar}' calendar has the years ${FIRST_YEAR} to ${LAST_YEAR}`
     );
   }
   const { day, month } = getFormatters(calendar);
-  if (!yearsByCalendar[calendar]) yearsByCalendar[calendar] = new Map();
-  const years = yearsByCalendar[calendar];
+  const key = correct ? `${calendar}, corrected` : calendar;
+  if (!yearsByCalendar[key]) yearsByCalendar[key] = new Map();
+  const years = yearsByCalendar[key];
   if (years.has(year)) return years.get(year);
+  if (years.size >= MAX_CACHED_YEARS) years.clear();
+  if (correct) {
+    const corrected = correct(year, lunisolarYear(calendar, year));
+    years.set(year, corrected);
+    return corrected;
+  }
 
   const startOfMonth = (n) => n - Number(read(day, "day", n)) + 1;
   // Months have 29 or 30 days, so day 31 is always in the next one.
@@ -69,7 +79,7 @@ export function lunisolarYear(calendar, year) {
   let name = read(month, "month", start);
   while (months.length < 13 && (name !== "1" || months.length === 0)) {
     const next = nextMonth(start);
-    months.push({ start, length: next - start, name });
+    months.push({ start, length: next - start, name, dayInIntl: start });
     start = next;
     name = read(month, "month", start);
   }
@@ -77,7 +87,6 @@ export function lunisolarYear(calendar, year) {
     throw new Error(`Intl gives no valid '${calendar}' year ${year}`);
   }
 
-  if (years.size >= MAX_CACHED_YEARS) years.clear();
   years.set(year, months);
   return months;
 }

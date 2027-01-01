@@ -37,14 +37,43 @@ const withoutEra = (parts) => {
   return [...parts.slice(0, index - before), ...parts.slice(index + 1 + after)];
 };
 
+/**
+ * The calendar system that knows where `Intl` is wrong. Only the Chinese one does.
+ */
+const correctorOf = (date, calendar) => {
+  const system = systemOf(date);
+  if (system.intlCalendar === calendar || calendar !== "chinese") return system;
+  return date.toCalendarSystem(calendar).getCalendarSystem();
+};
+
+const PARTS = { relatedYear: "year", yearName: "year" };
+
+/** The parts that `Intl` writes, with the official ones where it is wrong. */
+const readParts = (formatter, date, calendar) => {
+  const time = shownTime(date);
+  const parts = formatter.formatToParts(time);
+  const days = correctorOf(date, calendar).daysInIntl?.(dayNumberOf(date));
+  if (!days) return parts;
+  return parts.map((part) => {
+    const day = days[PARTS[part.type] ?? part.type];
+    if (day === undefined) return part;
+    return formatter
+      .formatToParts(day * MS_PER_DAY)
+      .find(({ type }) => type === part.type);
+  });
+};
+
 /** Some languages write Hebrew and Chinese dates in letters, whatever the numerals. */
-const writeDigits = (parts, time, calendar, numerals) => {
+const writeDigits = (parts, date, calendar, numerals) => {
   ["day", "year"].forEach((type) => {
     const part = parts.find((one) => one.type === type);
     if (!part || /\p{Nd}/u.test(part.value)) return;
-    const digits = getFormatter("en", calendar, numerals, { [type]: "numeric" })
-      .formatToParts(time)
-      .find((one) => one.type === type);
+    const formatter = getFormatter("en", calendar, numerals, {
+      [type]: "numeric",
+    });
+    const digits = readParts(formatter, date, calendar).find(
+      (one) => one.type === type,
+    );
     if (digits) part.value = digits.value;
   });
 };
@@ -72,11 +101,9 @@ export function formatDate(date, options = {}) {
     );
   }
   const fields = Object.keys(style).length ? style : { dateStyle: "long" };
-  const time = shownTime(date);
-  const parts = getFormatter(locale, calendar, numerals, fields).formatToParts(
-    time,
-  );
-  if (numerals) writeDigits(parts, time, calendar, numerals);
+  const formatter = getFormatter(locale, calendar, numerals, fields);
+  const parts = readParts(formatter, date, calendar);
+  if (numerals) writeDigits(parts, date, calendar, numerals);
   return (era ? parts : withoutEra(parts)).map(({ value }) => value).join("");
 }
 

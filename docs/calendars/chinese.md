@@ -14,7 +14,7 @@ const date = dayjs('2027-01-01').toCalendarSystem('chinese');
 date.format('D MMMM YYYY');                                            // '24 Eleventh Month 2026'
 
 // Chinese New Year
-dayjs.fromCalendarSystem('chinese', 2028, 1, 1).format('YYYY-MM-DD');  // '2028-01-26'
+dayjs.fromCalendarSystem('chinese', 2027, 1, 1).format('YYYY-MM-DD');  // '2027-02-06'
 
 const system = date.getCalendarSystem();
 system.getZodiacAnimal(2027);                                          // 'Goat'
@@ -30,28 +30,50 @@ system.getSexagenaryCycle(2027).cycleName;                             // 'Dīng
 | Numbers of months | By position. After a leap month they are one higher than the name |
 | Range | Gregorian years 2 to 4000 |
 | Calendar of `Intl` | `chinese` |
-| Source of truth | ICU, which the code reads through `Intl`. Without that data it throws |
+| Source of truth | ICU, which the code reads through `Intl`, and the official calendar [where that is wrong](#corrected-months). Without the data of ICU it throws |
 
 ## Accuracy
 
-Months come from ICU. The comparison covers the arithmetic around them, for 73,767 days from 10 February 1899
-to 28 January 2101, in both directions. There are no differences.
+Months come from ICU. The comparison with it covers the arithmetic around them, for 73,767 days from 10 February 1899
+to 28 January 2101, in both directions. There are no differences, except for the corrections below.
 
-**ICU itself is wrong for a few months.** It calculates the moon less exactly than the official calendar, and a new moon close to
-midnight can fall on the other day. So every browser shows Chinese New Year 2027 on 7 February, and it is on 6 February.
+### Corrected months
+
+ICU calculates the moon less exactly than the official calendar, and a new moon close to midnight can fall on the other day.
 We compared all months from 1901 to 2100 with the
-[tables of the Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm). These are different:
+[tables of the Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm), and with a
+[calculation with the ephemeris DE441](https://ytliu0.github.io/ChineseCalendar/). Where both say that ICU is wrong, this calendar
+has the official dates:
 
 | | |
 |---|---|
 | ICU starts the month a day late | 3 February 1954, 22 February 1955, 17 January 1999, 17 August 2012, **6 February 2027**, 12 March 2070 |
 | ICU starts the month a day early | 8 November 2018, 3 February 2030 |
 | ICU takes the month after the right one for the leap month | 1917, 1922, 1987 |
-| Disputed | 28 or 29 September 2057. The new moon is less than a minute from midnight |
 
-The dates are those of the Observatory. In the months that start on the wrong day, all days are off by one. A test has the whole
-list, checks with an ephemeris that there are no others, and fails if a new version of ICU changes one. Before 1901 and after 2100 we
-have not compared anything.
+**The browser's own `Intl` shows a different day in these months.** For Chinese New Year 2027 it says 7 February:
+
+```javascript
+import { formatDate } from '@calidy/dayjs-calendarsystems/helpers/intl';
+
+const newYear = dayjs('2027-02-06');
+const fields = { month: 'long', day: 'numeric' };
+newYear.toCalendarSystem('chinese').format('MMMM D');                      // 'First Month 1'
+formatDate(newYear, { calendar: 'chinese', ...fields });                   // 'First Month 1'
+new Intl.DateTimeFormat('en-u-ca-chinese', fields).format(newYear.toDate());  // 'Twelfth Month 30'
+```
+
+To get the dates of ICU everywhere, for example because other parts of your program use `Intl`:
+
+```javascript
+dayjs.registerCalendarSystem('chinese of ICU', new ChineseCalendarSystem('en', { useIcuMonths: true }));
+newYear.toCalendarSystem('chinese of ICU').format('MMMM D');               // 'Twelfth Month 30'
+```
+
+- **Disputed:** a month starts on 28 September 2057 for the Observatory, and on the 29th for the ephemeris and ICU. The new moon is
+  less than a minute from midnight. This calendar keeps the 29th.
+- Before 1901 and after 2100 all months are those of ICU. We have not compared them with anything.
+- `formatDate()` with `calendar: 'chinese'` needs the calendar registered as `chinese`, and throws otherwise.
 
 ## Leap months
 

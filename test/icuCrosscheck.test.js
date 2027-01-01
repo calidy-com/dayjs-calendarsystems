@@ -39,7 +39,8 @@ const SYSTEMS = {
   ethioaa: new EthiopianAmeteAlemCalendarSystem(),
   "islamic-civil": new IslamicCivilCalendarSystem(),
   "islamic-tbla": new IslamicTabularCalendarSystem(),
-  chinese: new ChineseCalendarSystem(),
+  // test/chineseOfficial.test.js has the months in which ICU is wrong.
+  chinese: new ChineseCalendarSystem("en", { useIcuMonths: true }),
   dangi: new DangiCalendarSystem(),
 };
 

@@ -22,7 +22,10 @@ const CALENDARS = [
   { id: 'persian', name: 'persian', className: 'PersianCalendarSystem', from: 1899, to: 2101, leap: 366 },
   { id: 'hebrew', name: 'hebrew', className: 'HebrewCalendarSystem', from: 1899, to: 2101, leap: 383 },
   { id: 'ethiopic', name: 'ethiopic', className: 'EthiopianCalendarSystem', from: 1899, to: 2101, leap: 366 },
-  { id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383 },
+  // Without the corrections of months in which ICU is wrong. test/chineseOfficial.test.js has those.
+  {
+    id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383, options: { useIcuMonths: true },
+  },
   // The calendar dates from 1957. The rules are the same before.
   { id: 'indian', name: 'indian', className: 'IndianCalendarSystem', from: 1700, to: 2400, leap: 366 },
   // Their rules are short and they share the code of the Indian calendar, so they skip

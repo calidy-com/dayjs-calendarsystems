@@ -7,7 +7,7 @@ the types know and that [`supportedCalendars()`](../helpers.md#a-list-of-all-cal
 |---|---|---|---|
 | [Amazigh](amazigh.md) | `amazigh` | 19 Dujember 2976 | Own rules |
 | [Buddhist](buddhist.md) | `buddhist` | 1 January 2570 | Equals ICU |
-| [Chinese](chinese.md) | `chinese` | 24 Eleventh Month 2026 | Reads ICU, [wrong in some months](chinese.md#accuracy) |
+| [Chinese](chinese.md) | `chinese` | 24 Eleventh Month 2026 | Reads ICU, [corrected in some months](chinese.md#corrected-months) |
 | [Coptic](coptic.md) | `coptic` | 23 Kiahk 1743 | Equals ICU |
 | [Ethiopian](ethiopian.md) | `ethiopian` | 23 Tahsas 2019 | Equals ICU |
 | [Ethiopian, Amete Alem](ethiopian-amete-alem.md) | `ethiopian-amete-alem` | 23 Tahsas 7519 | Equals ICU |
@@ -43,5 +43,5 @@ npm run build && npm run crosscheck   # the built package, in eight time zones, 
 ```
 
 An official calendar can still differ from ICU. For the Chinese calendar we compared 200 years and
-[list the months that differ](chinese.md#accuracy). One of them is the first month of 2027. If you find such a date,
+[corrected the months that differ](chinese.md#corrected-months). One of them is the first month of 2027. If you find such a date,
 please [open an issue](https://github.com/calidy-com/dayjs-calendarsystems/issues) with the source.

@@ -32,9 +32,9 @@ function run() {
   const report = {};
   checks.CALENDARS.filter((c) => hasCalendar(c.id)).forEach((calendar) => {
     const System = load(`calendarSystems/${calendar.className}.js`);
-    dayjs.registerCalendarSystem(calendar.name, new System());
+    dayjs.registerCalendarSystem(calendar.name, new System('en', calendar.options));
     report[calendar.id] = {
-      ...checks.checkSystem(new System(), calendar),
+      ...checks.checkSystem(new System('en', calendar.options), calendar),
       ...checks.checkFactory(dayjs, calendar),
       ...checks.checkInstances(dayjs, calendar),
       ...(calendar.onlyLocal ? {} : checks.checkZones(dayjs, calendar)),

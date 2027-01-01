@@ -10,13 +10,23 @@ export interface SexagenaryCycle {
     cycleName: string;
 }
 
-/** The Chinese calendar. Its months come from the ICU data of `Intl`. */
+export interface ChineseCalendarOptions {
+    /**
+     * Keep the months of ICU also where they differ from the official calendar between 1901
+     * and 2100, to get the dates that `Intl` shows. False by default.
+     */
+    useIcuMonths?: boolean;
+}
+
+/** The Chinese calendar. Its months come from `Intl`, and from the official calendar where that is wrong. */
 export default class ChineseCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;
     monthNamesLocalized: string[];
 
-    constructor(locale?: string, intlCalendar?: string);
+    readonly useIcuMonths: boolean;
+
+    constructor(locale?: string, options?: ChineseCalendarOptions);
 
     convertFromGregorian(date: Date | DateLikeObject | DayjsLikeObject | string | number | undefined | null): { year: number; month: number; day: number; };
     /** `year` is the Gregorian year in which the year starts, `month` a 0-based position. */

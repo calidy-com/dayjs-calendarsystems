@@ -211,7 +211,10 @@ function parseDate(text: string, system: CalendarSystemBase, order?: 'YMD' | 'DM
 interface FormatDateOptions extends Omit<Intl.DateTimeFormatOptions, 'calendar' | 'era' | 'numberingSystem' | 'timeZone' | 'timeZoneName'> {
   /** A language of `Intl`, "en" by default. Day.js does not need to have loaded it. */
   locale?: string;
-  /** A calendar of `Intl`, such as "islamic-umalqura". By default, that of the object. */
+  /**
+   * A calendar of `Intl`, such as "islamic-umalqura". By default, that of the object.
+   * "chinese" must be registered under this name, because some months of `Intl` are corrected.
+   */
   calendar?: string;
   /** A numbering system of `Intl`, such as "latn", "arab" or "arabext". */
   numerals?: string;
@@ -461,9 +464,9 @@ daysInMonth(year: number, month: number): number;
 | `AmazighCalendarSystem` | The Amazigh (Berber) calendar. Its year starts on 14 January. |
 | `BuddhistCalendarSystem` | The Thai Buddhist calendar: Gregorian months, and years that are 543 higher. |
 | `CalendarSystemBase` | What every calendar has. Months are 0-based in all methods. |
-| `ChineseCalendarSystem` | The Chinese calendar. Its months come from the ICU data of `Intl`. |
+| `ChineseCalendarSystem` | The Chinese calendar. Its months come from `Intl`, and from the official calendar where that is wrong. |
 | `CopticCalendarSystem` | The Coptic calendar, with 13 months from Tout. |
-| `DangiCalendarSystem` | The Korean calendar. It works like the Chinese one. |
+| `DangiCalendarSystem` | The Korean calendar. It works like the Chinese one, with the months of ICU. |
 | `EthiopianAmeteAlemCalendarSystem` | The Ethiopian calendar with years since the creation of the world, which are 5500 higher. |
 | `EthiopianCalendarSystem` | The Ethiopian calendar, with 13 months. |
 | `GregoryCalendarSystem` | The Gregorian calendar. The plugin registers it as "gregory". |

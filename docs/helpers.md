@@ -44,7 +44,8 @@ It writes the date and time that the object shows. For another time zone, use `.
 version of ICU in the runtime, so use it to show dates and not to store them.
 
 It throws a `RangeError` if `Intl` does not know the calendar, as for Mars and Amazigh, because `Intl` would write a
-Gregorian date without a warning.
+Gregorian date without a warning. `calendar: 'chinese'` needs the [Chinese calendar](calendars/chinese.md#corrected-months)
+registered as `chinese`, which corrects some months of `Intl`.
 
 ### Two calendars
 

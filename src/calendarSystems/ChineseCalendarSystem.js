@@ -15,7 +15,8 @@
  * - New Year (Spring Festival) typically falls between January 21 and February 20
  * - Years are identified using the sexagenary cycle (Heavenly Stems and Earthly Branches)
  *
- * Month starts and leap months come from `Intl`, which has astronomical data.
+ * Month starts and leap months come from `Intl`, which has astronomical data. Where it is
+ * wrong between 1901 and 2100, they come from the official calendar.
  *
  * Years are numbered like in ICU: by the Gregorian year in which they start.
  * Months are numbered by their position, so in a year with a leap month there
@@ -29,6 +30,7 @@ import {
   gregorianToDay,
   julianToDay,
 } from "../calendarUtils/dayNumbers";
+import officialMonths from "../calendarUtils/chineseCorrections";
 import { checkDate, checkMonth, checkValid } from "../calendarUtils/guards";
 import {
   generateMonthNames,
@@ -61,18 +63,57 @@ const NEW_YEAR_2000 = 10992; // day number of 5 February 2000
 const cycleIndex = (year, length) => (((year - 4) % length) + length) % length;
 
 export default class ChineseCalendarSystem extends CalendarSystemBase {
-  constructor(locale = "en", intlCalendar = "chinese") {
+  /**
+   * @param {string} locale - Locale code
+   * @param {object} options
+   * @param {boolean} options.useIcuMonths - Keep the months of ICU also where it is wrong, to get the
+   *   dates that `Intl` shows
+   * @param {string} options.intlCalendar - For calendars with the same rules
+   */
+  constructor(
+    locale = "en",
+    { useIcuMonths = false, intlCalendar = "chinese" } = {}
+  ) {
     super();
     this.firstDayOfWeek = 1; // Monday (traditional)
     this.locale = locale;
     this.intlCalendar = intlCalendar;
+    this.useIcuMonths = useIcuMonths || intlCalendar !== "chinese";
     this.firstMonthNameEnglish = "Zhēngyuè";
     this.monthNamesLocalized = this.monthNames(locale);
   }
 
+  /** The months of a year, see `lunisolarYear()`. */
+  monthsOf(year) {
+    return lunisolarYear(
+      this.intlCalendar,
+      year,
+      this.useIcuMonths ? undefined : officialMonths
+    );
+  }
+
+  /**
+   * Days for which `Intl` writes the year, the month and the day of a date, or undefined if it
+   * writes them for the date itself.
+   *
+   * @param {number} dayNumber - Days since 1970-01-01
+   */
+  daysInIntl(dayNumber) {
+    if (this.useIcuMonths) return undefined;
+    const { year, month, day } = this.fromDayNumber(dayNumber);
+    const { name, dayInIntl } = this.monthsOf(year)[month];
+    const months = lunisolarYear(this.intlCalendar, year);
+    const isSame = months.some(
+      (one) => one.name === name && one.start + day - 1 === dayNumber && day <= one.length
+    );
+    if (isSame) return undefined;
+    const { start } = months.find(({ length }) => length >= day);
+    return { year: months[0].start, month: dayInIntl, day: start + day - 1 };
+  }
+
   /** Number of months in a year: 13 if it has a leap month, otherwise 12. */
   monthsInYear(year) {
-    return lunisolarYear(this.intlCalendar, year).length;
+    return this.monthsOf(year).length;
   }
 
   /**
@@ -94,7 +135,7 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
    */
   daysInMonth(year, month) {
     checkMonth(year, month, this.monthsInYear(year));
-    return lunisolarYear(this.intlCalendar, year)[month].length;
+    return this.monthsOf(year)[month].length;
   }
 
   /**
@@ -112,16 +153,16 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
 
   /** Counts new moons. In all supported years they are within about a day of the mean. */
   monthsBefore(year) {
-    const { start } = lunisolarYear(this.intlCalendar, year)[0];
+    const { start } = this.monthsOf(year)[0];
     return Math.round((start - NEW_YEAR_2000) / MEAN_MONTH);
   }
 
   fromDayNumber(dayNumber) {
     let { year } = dayToGregorian(dayNumber);
-    let months = lunisolarYear(this.intlCalendar, year);
+    let months = this.monthsOf(year);
     if (dayNumber < months[0].start) {
       year -= 1;
-      months = lunisolarYear(this.intlCalendar, year);
+      months = this.monthsOf(year);
     }
     let month = months.length - 1;
     while (months[month].start > dayNumber) month -= 1;
@@ -132,7 +173,7 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
   toDayNumber(year, month, day) {
     checkDate(year, month, day);
     const native = this.normalizeMonth(year, month);
-    const { start } = lunisolarYear(this.intlCalendar, native.year)[native.position];
+    const { start } = this.monthsOf(native.year)[native.position];
     return start + day - 1;
   }
 
@@ -208,9 +249,10 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
     if (calendar !== this.intlCalendar) {
       return generateMonthNames(locale, calendar, firstMonthName);
     }
-    return getMonthNamesOfYear(locale, calendar, year, () =>
-      lunisolarYear(calendar, year).map(({ start }) => {
-        const { year: y, month, day } = dayToGregorian(start);
+    const key = this.useIcuMonths ? calendar : `${calendar}, corrected`;
+    return getMonthNamesOfYear(locale, key, year, () =>
+      this.monthsOf(year).map(({ dayInIntl }) => {
+        const { year: y, month, day } = dayToGregorian(dayInIntl);
         const date = new Date(2000, 0, 1, 12);
         date.setFullYear(y, month, day); // new Date() reads the years 0–99 as 1900–1999
         return getMonthName(locale, calendar, date);
