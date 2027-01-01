@@ -39,19 +39,28 @@ to 28 January 2101, in both directions. There are no differences.
 
 **ICU itself is wrong for a few months.** It calculates the moon less exactly than the official calendar, and a new moon close to
 midnight can fall on the other day. So every browser shows Chinese New Year 2027 on 7 February, and it is on 6 February.
-We compared all months from 1901 to 2100 with the
-[tables of the Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm). These are different:
+From 1901 to 2100 these months are different:
 
 | | |
 |---|---|
 | ICU starts the month a day late | 3 February 1954, 22 February 1955, 17 January 1999, 17 August 2012, **6 February 2027**, 12 March 2070 |
 | ICU starts the month a day early | 8 November 2018, 3 February 2030 |
 | ICU takes the month after the right one for the leap month | 1917, 1922, 1987 |
-| Disputed | 28 or 29 September 2057. The new moon is less than a minute from midnight |
 
-The dates are those of the Observatory. In the months that start on the wrong day, all days are off by one. A test has the whole
-list, checks with an ephemeris that there are no others, and fails if a new version of ICU changes one. Before 1901 and after 2100 we
-have not compared anything.
+The dates are the right ones. In the months that start on the wrong day, all days are off by one.
+
+The reference is a calculation: the rules of the Chinese standard GB/T 33661-2017, with the positions of the sun and the moon
+from [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT licence). It is
+[part of the tests](../../test/support/chineseFromEphemeris.js). A test has the whole list, checks that there
+are no others, and fails if a new version of ICU changes one.
+
+On 1 January 2027 we compared the corrected months with the tables that the
+[Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm) publishes for 1901 to 2100. They agree, except for
+September 2057: the new moon is less than a minute from midnight, the Observatory starts the month on the 28th, and the calculation and
+ICU on the 29th. The [tables of ytliu0](https://ytliu0.github.io/ChineseCalendar/), calculated with the ephemeris DE441, also have the
+29th. This package contains no data from either.
+
+Before 1901 and after 2100 we have not compared anything.
 
 ## Leap months
 

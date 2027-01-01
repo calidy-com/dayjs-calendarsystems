@@ -90,7 +90,7 @@ other digits, use `formatDate()` and `toNumerals()`.
 ```javascript
 import { getMonthGrid, getYearMonths } from '@calidy/dayjs-calendarsystems/helpers/grid';
 
-const weeks = getMonthGrid(date, { firstDay: 6 });
+const weeks = getMonthGrid(date, { locale: 'fa-IR' });  // weeks start on Saturday
 weeks.length;                                // 5
 weeks[0].map(({ day }) => day);              // [28, 29, 30, 1, 2, 3, 4]
 weeks[0].map(({ isInMonth }) => isInMonth);  // [false, false, false, true, true, true, true]
@@ -100,6 +100,14 @@ const months = getYearMonths(date, { locale: 'fa' });
 months.length;                               // 12, and 13 in some years of other calendars
 months[9].name;                              // 'دی'
 months[9].days;                              // 30
+```
+
+Weeks start on the first day of the region in `locale`, or on `firstDay`, where 0 is Sunday. Without either of them
+`getMonthGrid()` throws, because there is no first day that is right everywhere:
+
+```javascript
+getMonthGrid(date, { firstDay: 0 })[0].map(({ day }) => day);   // [29, 30, 1, 2, 3, 4, 5]
+getMonthGrid(date);                                             // throws TypeError
 ```
 
 A grid has as many weeks as the month needs. With `weeks: 6` it always has six, so that its height does not change.
@@ -126,7 +134,8 @@ isWeekend(date, 'en-GB');                                    // false
 
 `startOf('week')` still follows the locale of Day.js, as without this plugin.
 
-The data comes from `Intl`. Runtimes without `getWeekInfo()` use a table of the package, which is a copy of CLDR.
+The data comes from `Intl`. In runtimes without `getWeekInfo()`, such as Firefox before version 153, a table of
+the package is used, which is a copy of CLDR.
 
 ## What users type
 
@@ -138,8 +147,9 @@ import {
 const persian = date.getCalendarSystem();
 
 parseDate('۱۴۰۵/۱۰/۱۱', persian);              // { year: 1405, month: 10, day: 11 }
-parseDate('11-10-1405', persian, 'DMY');      // { year: 1405, month: 10, day: 11 }
+parseDate('11-10-1405', persian, { order: 'DMY' });  // { year: 1405, month: 10, day: 11 }
 parseDate('1405/10/31', persian);             // null, because Dey has 30 days
+parseDate('1405/-1/5', persian);              // null
 
 findDateError(persian, 1405, 10, 31);         // 'day'
 findDateError(persian, 1405, 13, 1);          // 'month'
@@ -147,8 +157,21 @@ isValidDate(persian, 1404, 12, 30);           // false, 1404 is not a leap year
 toAsciiDigits('۱۴۰۵');                         // '1405'
 ```
 
-Months count from 1 here. You say in which order the fields are. It is never guessed, because `01/02/1405` has
-two meanings. To get a Day.js object:
+Months count from 1 here. `parseDate()` reads exactly this form, and returns `null` for everything else:
+
+- three numbers, in digits of any script: a year of up to 6 digits, and a month and a day of 1 or 2
+- between them `/`, `-`, `.` or one space, the same both times
+- white space before and after, and the invisible marks of the writing direction, are ignored
+
+You say in which order the fields are. It is never guessed, because `01/02/1405` has two meanings. A year of one or two digits
+is not guessed either. Say what it means, or the result is `null`:
+
+```javascript
+parseDate('05/10/11', persian);                                             // null
+parseDate('05/10/11', persian, { expandYear: (year) => 1400 + year });      // { year: 1405, month: 10, day: 11 }
+```
+
+To get a Day.js object:
 
 ```javascript
 const typed = parseDate('۱۴۰۵/۱۰/۱۱', persian);

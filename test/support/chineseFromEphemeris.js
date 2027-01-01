@@ -3,6 +3,10 @@
  * standard GB/T 33661-2017: a month starts on the day of the new moon, month 11 has the
  * winter solstice, and if there are 13 months between two solstices, the first
  * without a major solar term is the leap month.
+ *
+ * The positions are those of Astronomy Engine (MIT licence), which takes the sun from a short
+ * form of the planetary theory VSOP87 and the moon from "Astronomy on the Personal Computer" by
+ * Montenbruck and Pfleger.
  */
 const {
   SearchMoonPhase,
@@ -14,10 +18,14 @@ const MS_PER_DAY = 86400000;
 const CHANGE = Date.UTC(1928, 11, 31, 16);
 const offsetAt = (time) =>
   time < CHANGE ? ((7 * 60 + 45) * 60 + 40) * 1000 : 8 * 3600000;
-const dayOf = ({ date }) =>
-  Math.floor((date.getTime() + offsetAt(date.getTime())) / MS_PER_DAY);
+const daysOf = ({ date }) =>
+  (date.getTime() + offsetAt(date.getTime())) / MS_PER_DAY;
+const dayOf = (event) => Math.floor(daysOf(event));
 
-/** `[{ start, month, isLeap }]`, where `start` is days since 1970-01-01. */
+/**
+ * `[{ start, month, isLeap, secondsToMidnight }]`, where `start` is days since 1970-01-01, and
+ * the seconds are those between the new moon and the closest midnight.
+ */
 module.exports = function chineseFromEphemeris(from, to) {
   const before = new Date(Date.UTC(from - 2, 10, 1));
   const end = Date.UTC(to + 2, 0, 1);
@@ -25,7 +33,13 @@ module.exports = function chineseFromEphemeris(from, to) {
   const months = [];
   let moon = SearchMoonPhase(0, before, 40);
   while (moon.date < end) {
-    months.push({ start: dayOf(moon), longitudes: [], isLeap: false });
+    const time = daysOf(moon);
+    months.push({
+      start: dayOf(moon),
+      longitudes: [],
+      isLeap: false,
+      secondsToMidnight: Math.abs(time - Math.round(time)) * 86400,
+    });
     moon = SearchMoonPhase(0, moon.AddDays(25), 10);
   }
   let longitude = 270;
@@ -59,5 +73,10 @@ module.exports = function chineseFromEphemeris(from, to) {
   );
   return months
     .filter(({ start }) => start >= first && start < last)
-    .map(({ start, month, isLeap }) => ({ start, month, isLeap }));
+    .map(({ start, month, isLeap, secondsToMidnight }) => ({
+      start,
+      month,
+      isLeap,
+      secondsToMidnight,
+    }));
 };

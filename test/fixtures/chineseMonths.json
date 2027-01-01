@@ -1,0 +1,60 @@
+{
+  "source": "Calculated by test/support/chineseFromEphemeris.js with the rules of GB/T 33661-2017 and the positions of the sun and the moon from Astronomy Engine (MIT, https://github.com/cosinekitty/astronomy)",
+  "content": "The months from 1901 to 2100 that start on another day in ICU, and the leap months that ICU puts one month later. The test calculates them again",
+  "starts": [
+    {
+      "start": "1954-02-03",
+      "month": 1,
+      "icu": "1954-02-04"
+    },
+    {
+      "start": "1955-02-22",
+      "month": 2,
+      "icu": "1955-02-23"
+    },
+    {
+      "start": "1999-01-17",
+      "month": 12,
+      "icu": "1999-01-18"
+    },
+    {
+      "start": "2012-08-17",
+      "month": 7,
+      "icu": "2012-08-18"
+    },
+    {
+      "start": "2018-11-08",
+      "month": 10,
+      "icu": "2018-11-07"
+    },
+    {
+      "start": "2027-02-06",
+      "month": 1,
+      "icu": "2027-02-07"
+    },
+    {
+      "start": "2030-02-03",
+      "month": 1,
+      "icu": "2030-02-02"
+    },
+    {
+      "start": "2070-03-12",
+      "month": 2,
+      "icu": "2070-03-13"
+    }
+  ],
+  "leapMonths": [
+    {
+      "start": "1917-03-23",
+      "month": 2
+    },
+    {
+      "start": "1922-06-25",
+      "month": 5
+    },
+    {
+      "start": "1987-07-26",
+      "month": 6
+    }
+  ]
+}

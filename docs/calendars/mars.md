@@ -34,6 +34,7 @@ of Mars (Airy) at noon of that day**. Noon is in Terrestrial Time, about a minut
 
 `day` and `week` are units of Earth: `.add(1, 'day')` moves one day on Earth, `.diff(date, 'day')`
 counts them, and `.day()` and `dddd` are the weekday on Earth. `month` and `year` are units of Mars.
+`startOf('isoWeek')` of the Day.js plugin sets the date, so it can be a day off when two days of the week have the same sol.
 
 For the sol at an exact moment, use the Mars Sol Date:
 
