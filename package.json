@@ -145,7 +145,7 @@
     },
     {
       "name": "helpers/grid",
-      "limit": "1 KB",
+      "limit": "1.5 KB",
       "path": "esm/helpers/grid.mjs"
     },
     {

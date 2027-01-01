@@ -1,19 +1,23 @@
 # From version 2 to 3
 
 Version 3 corrects wrong dates, and gives every object its own calendar instead of changing Day.js for the whole program. Most
-programs need no change in their code. They need a look at **dates that they stored**.
+programs need no change in their code. They need a look at **time zones of calendar objects** and at **dates that they stored**.
 
 ## Checklist
 
-1. Do you store converted dates? [Convert them again](#dates-that-were-wrong).
-2. Search for `setDefault`, `dayjs.toCalendarSystem` and `.day(` with an argument.
-3. Do you use Chinese, Mars or Hebrew dates? Their [numbers of years or months](#numbers-of-years-and-months) changed.
-4. Do you import files that the documentation does not name? See [imports](#imports).
+1. Do you call `.tz()`, `.utc()`, `.utcOffset()` or `.local()` on a date with a calendar? They
+   [keep the calendar now](#time-zones-keep-the-calendar), without an error or a warning.
+2. Do you store converted dates? [Convert them again](#dates-that-were-wrong).
+3. Search for `setDefault`, `dayjs.toCalendarSystem` and `.day(` with an argument.
+4. Do you use Chinese, Mars or Hebrew dates? Their [numbers of years or months](#numbers-of-years-and-months) changed.
+5. Do you import files that the documentation does not name? See [imports](#imports).
 
 The examples use this setup:
 
 ```javascript
 import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone.js';
+import utc from 'dayjs/plugin/utc.js';
 import calendarSystems from '@calidy/dayjs-calendarsystems';
 import AmazighCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/AmazighCalendarSystem';
 import ChineseCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/ChineseCalendarSystem';
@@ -21,6 +25,8 @@ import HebrewCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/
 import MarsCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/MarsCalendarSystem';
 import PersianCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/PersianCalendarSystem';
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
 dayjs.extend(calendarSystems);
 dayjs.registerCalendarSystem('amazigh', new AmazighCalendarSystem());
 dayjs.registerCalendarSystem('chinese', new ChineseCalendarSystem());
@@ -30,6 +36,36 @@ dayjs.registerCalendarSystem('persian', new PersianCalendarSystem());
 
 const date = dayjs('2027-01-01T18:30').toCalendarSystem('persian');
 ```
+
+## Time zones keep the calendar
+
+In version 2, `.tz()`, `.utc()`, `.utcOffset()` and `.local()` returned a Gregorian object. Now they return one in the same
+calendar. The code runs as before, and **the text and the numbers are different**:
+
+```javascript
+const persianDate = dayjs('2024-10-15T12:00:00Z').toCalendarSystem('persian');
+```
+
+| | Version 2 | Version 3 |
+|---|---|---|
+| `persianDate.tz('Asia/Tehran').format('YYYY-MM-DD')` | `2024-10-15` | `1403-07-24` |
+| `persianDate.utc().format('YYYY-MM-DD')` | `2024-10-15` | `1403-07-24` |
+| `persianDate.utcOffset(210).format('YYYY-MM-DD')` | `2024-10-15` | `1403-07-24` |
+| `persianDate.local().format('YYYY-MM-DD')` | `2024-10-15` | `1403-07-24` |
+| `persianDate.tz('Asia/Tehran').year()` | `2024` | `1403` |
+
+This matters most where such a text goes to a database or an API. To get a Gregorian date, say so:
+
+```javascript
+persianDate.tz('Asia/Tehran').format('YYYY-MM-DD');                                // '1403-07-24'
+persianDate.utc().format('YYYY-MM-DD');                                            // '1403-07-24'
+persianDate.utcOffset(210).format('YYYY-MM-DD');                                   // '1403-07-24'
+persianDate.local().format('YYYY-MM-DD');                                          // '1403-07-24'
+persianDate.tz('Asia/Tehran').year();                                              // 1403
+persianDate.tz('Asia/Tehran').toCalendarSystem('gregory').format('YYYY-MM-DD');    // '2024-10-15'
+```
+
+`.toISOString()`, `.valueOf()`, `.unix()` and `.toDate()` do not depend on the calendar, and did not change.
 
 ## Dates that were wrong
 

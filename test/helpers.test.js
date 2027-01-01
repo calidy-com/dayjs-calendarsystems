@@ -20,14 +20,27 @@ import {
   getWeekdayNames,
   toNumerals,
 } from "../src/helpers/intl";
-import {
-  endOfWeek,
-  getBundledWeekInfo,
-  getWeekInfo,
-  isWeekend,
-  startOfWeek,
-} from "../src/helpers/weeks";
+import * as weekHelpers from "../src/helpers/weeks";
 import { CLDR_VERSION } from "../src/calendarUtils/weekTable";
+
+const { endOfWeek, getWeekInfo, isWeekend, startOfWeek } = weekHelpers;
+
+/** Runs a function as in a browser whose `Intl` does not know weeks. */
+const withoutWeekInfo = (run) => {
+  const methods = ["getWeekInfo", "weekInfo"].map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(Intl.Locale.prototype, name),
+  ]);
+  methods.forEach(([name]) => delete Intl.Locale.prototype[name]);
+  try {
+    return run();
+  } finally {
+    methods.forEach(
+      ([name, method]) =>
+        method && Object.defineProperty(Intl.Locale.prototype, name, method),
+    );
+  }
+};
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -253,25 +266,22 @@ describe("weeks", () => {
       ]);
       // Other versions of CLDR can differ from the bundled table.
       if (process.versions.cldr === CLDR_VERSION) {
-        expect([region, getBundledWeekInfo(`und-${region}`)]).toEqual([
+        expect([
           region,
-          expected,
-        ]);
+          withoutWeekInfo(() => getWeekInfo(`und-${region}`)),
+        ]).toEqual([region, expected]);
       }
     });
   });
 
   test("the bundled table is used without getWeekInfo()", () => {
-    const methods = ["getWeekInfo", "weekInfo"].map((name) => [
-      name,
-      Object.getOwnPropertyDescriptor(Intl.Locale.prototype, name),
-    ]);
-    methods.forEach(([name]) => delete Intl.Locale.prototype[name]);
-    expect(getWeekInfo("fa")).toEqual({ firstDay: 6, weekend: [5] });
-    expect(getWeekInfo("fr")).toEqual({ firstDay: 1, weekend: [6, 0] });
-    methods.forEach(
-      ([name, method]) =>
-        method && Object.defineProperty(Intl.Locale.prototype, name, method),
+    withoutWeekInfo(() => {
+      expect(Intl.Locale.prototype.getWeekInfo).toBeUndefined();
+      expect(getWeekInfo("fa")).toEqual({ firstDay: 6, weekend: [5] });
+      expect(getWeekInfo("fr")).toEqual({ firstDay: 1, weekend: [6, 0] });
+    });
+    expect(Object.keys(weekHelpers).sort()).toEqual(
+      ["endOfWeek", "getWeekInfo", "isWeekend", "startOfWeek"],
     );
   });
 
@@ -340,8 +350,23 @@ describe("grids", () => {
     expect(getMonthGrid(date, { firstDay: 6, weeks: 6 })).toHaveLength(6);
     expect(() => getMonthGrid(date, { firstDay: 7 })).toThrow(RangeError);
     expect(() =>
-      getMonthGrid(dayjs("nonsense").toCalendarSystem("persian")),
+      getMonthGrid(dayjs("nonsense").toCalendarSystem("persian"), {
+        firstDay: 6,
+      }),
     ).toThrow(RangeError);
+  });
+
+  test("getMonthGrid() takes the first day from a region, and never guesses it", () => {
+    const date = DATE.toCalendarSystem("persian");
+    const firstDayOf = (options) => getMonthGrid(date, options)[0][0].date.day();
+    const inRegions = () =>
+      ["fa-IR", "en-US", "fr-FR"].map((locale) => firstDayOf({ locale }));
+    expect(inRegions()).toEqual([6, 0, 1]);
+    expect(withoutWeekInfo(inRegions)).toEqual([6, 0, 1]);
+    expect(firstDayOf({ locale: "fa-IR", firstDay: 0 })).toBe(0);
+    [undefined, {}, { weeks: 6 }, { firstDay: undefined }].forEach((options) =>
+      expect(() => getMonthGrid(date, options)).toThrow(/firstDay.*locale/),
+    );
   });
 
   test.each(all)("getYearMonths() has the months of the year, %s", (name) => {
@@ -402,14 +427,128 @@ describe("input", () => {
     const persian = system("persian");
     const expected = { year: 1405, month: 10, day: 11 };
     expect(parseDate("۱۴۰۵/۱۰/۱۱", persian)).toEqual(expected);
-    expect(parseDate("١١‏/١٠‏/١٤٠٥", persian, "DMY")).toEqual(expected);
-    expect(parseDate(" 10-11-1405 ", persian, "MDY")).toEqual(expected);
+    expect(parseDate("١١‏/١٠‏/١٤٠٥", persian, { order: "DMY" })).toEqual(expected);
+    expect(parseDate(" 10-11-1405 ", persian, { order: "MDY" })).toEqual(expected);
     expect(parseDate("1405/10/31", persian)).toBeNull();
     expect(
       ["", "1405/10", "1405/10/11/12", "x", "14051011"].map((text) =>
         parseDate(text, persian),
       ),
     ).toEqual([null, null, null, null, null]);
-    expect(() => parseDate("1405/10/11", persian, "ymd")).toThrow(RangeError);
+    ["ymd", null].forEach((order) =>
+      expect(() => parseDate("1405/10/11", persian, { order })).toThrow(
+        RangeError,
+      ),
+    );
+    expect(() => parseDate("11/10/1405", persian, "DMY")).toThrow(TypeError);
+  });
+
+  test("parseDate() accepts only the documented form", () => {
+    const persian = system("persian");
+    const isRead = (text) => parseDate(text, persian) !== null;
+    expect(
+      ["1405/10/11", "1405-10-11", "1405.10.11", "1405 10 11", "1405/1/1"].map(
+        isRead,
+      ),
+    ).toEqual([true, true, true, true, true]);
+    [
+      "1405/-1/5",
+      "1405/10/-5",
+      "-1405/10/11",
+      "+1405/10/11",
+      "1405-10--5",
+      "1405 -10 -5",
+      "1405 foo 10 bar 11",
+      "1405/10-11",
+      "1405//10/11",
+      "1405/10/11/",
+      "1405/10/11 12:00",
+      "1405/10/11T00",
+      "1405/10/1.5",
+      "1405/010/11",
+      "1405/10/011",
+      "1405,10,11",
+      "1405/10",
+      "0x57D/10/11",
+      "1405\n10\n11",
+    ].forEach((text) => expect([text, isRead(text)]).toEqual([text, false]));
+  });
+
+  // The documented form, written again without a regular expression for the whole text.
+  const isDocumentedForm = (text) => {
+    const plain = toAsciiDigits(text)
+      .split("")
+      .filter((c) => !"\u200e\u200f\u061c\u2066\u2067\u2068\u2069".includes(c))
+      .join("")
+      .trim();
+    return ["/", "-", ".", " "].some((separator) => {
+      const parts = plain.split(separator);
+      return (
+        parts.length === 3 &&
+        parts.every((part) => part && [...part].every((c) => "0123456789".includes(c))) &&
+        parts[0].length >= 3 &&
+        parts[0].length <= 6 &&
+        parts[1].length <= 2 &&
+        parts[2].length <= 2
+      );
+    });
+  };
+
+  test("parseDate() accepts nothing else, for 200,000 texts", () => {
+    const persian = system("persian");
+    let seed = 1405;
+    const random = (n) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % n;
+    };
+    const pieces = [
+      ..."0123456789۱۰١٠//--..  +,:T_年",
+      "\u200f", "\n", "\u00a0", "1405", "1405", "10", "11", "1", "foo", "−", "٫",
+    ];
+    const counts = { read: 0, invalid: 0 };
+    for (let i = 0; i < 200000; i += 1) {
+      let text = "";
+      if (i % 2) {
+        for (let n = 1 + random(8); n; n -= 1) text += pieces[random(pieces.length)];
+      } else {
+        // A valid date with up to two changes.
+        const separator = "/-. "[random(4)];
+        const characters = [...["1405", 1 + random(12), 1 + random(29)].join(separator)];
+        for (let n = random(3); n; n -= 1) {
+          characters.splice(random(characters.length + 1), random(2), pieces[random(pieces.length)]);
+        }
+        text = characters.join("");
+      }
+      const date = parseDate(text, persian);
+      if (date) counts.read += 1;
+      else counts.invalid += 1;
+      if (date && !isDocumentedForm(text)) throw new Error(`Accepted: ${JSON.stringify(text)}`);
+      if (!date && isDocumentedForm(text)) {
+        // Then the date itself does not exist.
+        const [year, month, day] = toAsciiDigits(text)
+          .replace(/\u200f/g, "")
+          .match(/\d+/g)
+          .map(Number);
+        expect([text, isValidDate(persian, year, month, day)]).toEqual([text, false]);
+      }
+    }
+    expect(Math.min(counts.read, counts.invalid)).toBeGreaterThan(20000);
+  });
+
+  test("parseDate() does not guess the century of a short year", () => {
+    const persian = system("persian");
+    const expected = { year: 1405, month: 10, day: 11 };
+    expect(parseDate("05/10/11", persian)).toBeNull();
+    expect(parseDate("5/10/11", persian)).toBeNull();
+    expect(parseDate("11/10/05", persian, { order: "DMY" })).toBeNull();
+    const expandYear = (year) => 1400 + year;
+    expect(parseDate("05/10/11", persian, { expandYear })).toEqual(expected);
+    expect(parseDate("۱۱/۱۰/۰۵", persian, { order: "DMY", expandYear })).toEqual(expected);
+    // Only short years are passed to it.
+    expect(parseDate("1405/10/11", persian, { expandYear })).toEqual(expected);
+    expect(parseDate("005/10/11", persian, { expandYear })).toEqual({ ...expected, year: 5 });
+    // The year 99 of the Minguo calendar.
+    expect(parseDate("99/10/11", system("roc"), { expandYear: (year) => year })).toEqual({ ...expected, year: 99 });
+    expect(parseDate("05/10/11", persian, { expandYear: () => NaN })).toBeNull();
   });
 });

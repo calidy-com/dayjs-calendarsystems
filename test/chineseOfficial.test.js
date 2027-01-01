@@ -2,7 +2,7 @@
  * The Chinese calendar reads its months from ICU, which calculates the moon less exactly
  * than the official calendar, and replaces those that are wrong between 1901 and 2100.
  *
- * These tests have the list of what ICU gets wrong. They also fail if a new version of ICU
+ * These tests have the list of what ICU gets wrong, from a calculation with the official rules. They also fail if a new version of ICU
  * corrects or changes one of these months, so that the table of corrections can shrink.
  */
 import dayjs from "dayjs";
@@ -12,17 +12,13 @@ import { parseDate } from "../src/helpers/input";
 import { formatDate } from "../src/helpers/intl";
 import chineseFromEphemeris from "./support/chineseFromEphemeris";
 
-const fixture = require("./fixtures/chineseOfficial.json");
+const fixture = require("./fixtures/chineseMonths.json");
 
 const MS_PER_DAY = 86400000;
 const toIso = (day) => new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 const toDay = (iso) => Date.parse(iso) / MS_PER_DAY;
 
-// The Observatory says 28 September 2057. The new moon is less than a minute from midnight, and
-// the ephemeris gives the 29th, as ICU does. The library keeps the month of ICU.
-const DISPUTED = "2057-09-28";
-const STARTS = fixture.starts.filter(({ start }) => start !== DISPUTED);
-const LEAP_MONTHS = fixture.leapMonths;
+const { starts: STARTS, leapMonths: LEAP_MONTHS } = fixture;
 
 const official = new ChineseCalendarSystem();
 const icu = new ChineseCalendarSystem("en", { useIcuMonths: true });
@@ -51,8 +47,8 @@ const differences = (system) =>
     )
     .map(({ start }) => toIso(start));
 
-// ICU and the Observatory agree on these, and the calculation does not. In 1906 the mean time of
-// Beijing decides, and in 2097 15 seconds do.
+// The library has the months of ICU here. Published calendars have 24 April 1906, as ICU does. In
+// 2097 the new moon is 15 seconds from midnight, so the calculation cannot decide.
 const ONLY_IN_CALCULATION = ["1906-04-23", "2097-08-08"];
 
 describe("what ICU gets wrong", () => {
@@ -67,7 +63,7 @@ describe("what ICU gets wrong", () => {
     return `${find("month")}/${find("day")}`;
   };
 
-  test.each(fixture.starts.map((one) => [one.start, one.icu, one.month]))(
+  test.each(STARTS.map((one) => [one.start, one.icu, one.month]))(
     "a month starts on %s, and ICU says %s",
     (start, wrong, month) => {
       expect(inIntl(toDay(start))).not.toBe(`${month}/1`);
@@ -83,6 +79,24 @@ describe("what ICU gets wrong", () => {
       expect(inIntl(toDay(start) + 31)).toMatch(`${month + 1}bis/`);
     },
   );
+
+  test("the calculation has them, and they are not close calls", () => {
+    const months = chineseFromEphemeris(1901, 2100);
+    const on = (iso) => months.find(({ start }) => start === toDay(iso));
+    expect(months).toHaveLength(2474);
+    STARTS.forEach(({ start, month }) => {
+      expect(on(start)).toMatchObject({ month, isLeap: false });
+      expect(on(start).secondsToMidnight).toBeGreaterThan(120);
+    });
+    LEAP_MONTHS.forEach(({ start, month }) =>
+      expect(on(start)).toMatchObject({ month, isLeap: true }),
+    );
+    // Less than a minute from midnight. Neither is corrected.
+    const close = months.filter(({ secondsToMidnight }) => secondsToMidnight < 60);
+    expect(close.map(({ start }) => toIso(start))).toEqual(["2057-09-29", "2097-08-08"]);
+    expect(official.monthsOf(2057)).toEqual(icu.monthsOf(2057));
+    expect(official.monthsOf(2097)).toEqual(icu.monthsOf(2097));
+  });
 
   test("there are no others from 1901 to 2100", () => {
     expect(differences(icu)).toEqual(
@@ -126,7 +140,7 @@ describe("the calendar of the library", () => {
     expect(formatDate(date, { month: "long" })).toBe(leap);
   });
 
-  test("has every month of the Observatory in the table", () => {
+  test("has every month of the list in the table", () => {
     STARTS.forEach(({ start, month }) =>
       expect([start, startsMonth(official, toDay(start), String(month))]).toEqual([start, true]),
     );
@@ -135,7 +149,7 @@ describe("the calendar of the library", () => {
     );
   });
 
-  test("equals the calculation from 1901 to 2100, and ICU where that is disputed", () => {
+  test("equals the calculation from 1901 to 2100, except where that cannot decide", () => {
     expect(differences(official)).toEqual(ONLY_IN_CALCULATION);
   });
 

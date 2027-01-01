@@ -40,10 +40,7 @@ to 28 January 2101, in both directions. There are no differences, except for the
 ### Corrected months
 
 ICU calculates the moon less exactly than the official calendar, and a new moon close to midnight can fall on the other day.
-We compared all months from 1901 to 2100 with the
-[tables of the Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm), and with a
-[calculation with the ephemeris DE441](https://ytliu0.github.io/ChineseCalendar/). Where both say that ICU is wrong, this calendar
-has the official dates:
+From 1901 to 2100 this calendar has the right dates in these months:
 
 | | |
 |---|---|
@@ -70,8 +67,17 @@ dayjs.registerCalendarSystem('chinese of ICU', new ChineseCalendarSystem('en', {
 newYear.toCalendarSystem('chinese of ICU').format('MMMM D');               // 'Twelfth Month 30'
 ```
 
-- **Disputed:** a month starts on 28 September 2057 for the Observatory, and on the 29th for the ephemeris and ICU. The new moon is
-  less than a minute from midnight. This calendar keeps the 29th.
+**Where the corrections come from.** They are calculated with the rules of the Chinese standard GB/T 33661-2017, and the positions of
+the sun and the moon from [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT licence). The calculation is
+[part of the tests](../../test/support/chineseFromEphemeris.js), which also check that there are no other months, and fail if a new
+version of ICU changes one.
+
+On 1 January 2027 we compared this calendar with the tables that the
+[Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm) publishes for 1901 to 2100. They agree, except for
+September 2057: the new moon is less than a minute from midnight, the Observatory starts the month on the 28th, and the calculation and
+ICU on the 29th. This calendar has the 29th. The [tables of ytliu0](https://ytliu0.github.io/ChineseCalendar/), calculated with the
+ephemeris DE441, confirm all corrections too. This package contains no data from either.
+
 - Before 1901 and after 2100 all months are those of ICU. We have not compared them with anything.
 - `formatDate()` with `calendar: 'chinese'` needs the calendar registered as `chinese`, and throws otherwise.
 

@@ -9,8 +9,19 @@ export function findDateError(system: CalendarSystemBase, year: number, month: n
 /** Whether a date exists in a calendar. The month is 1-based. */
 export function isValidDate(system: CalendarSystemBase, year: number, month: number, day: number): boolean;
 
+export interface ParseDateOptions {
+  /** The order of the numbers, "YMD" by default. It is never guessed. */
+  order?: 'YMD' | 'DMY' | 'MDY';
+  /**
+   * What a year of one or two digits means, such as `(year) => 1400 + year`. Without it,
+   * a date with such a year gives null.
+   */
+  expandYear?: (year: number) => number;
+}
+
 /**
- * Reads a date of three numbers, such as "۱۴۰۵/۱۰/۱۱". The month is 1-based. Returns null
- * if the text has another form or the date does not exist.
+ * Reads a date of three numbers, such as "۱۴۰۵/۱۰/۱۱", with `/`, `-`, `.` or a space between
+ * them, the same both times. The month is 1-based. Returns null if the text has any other
+ * form or the date does not exist.
  */
-export function parseDate(text: string, system: CalendarSystemBase, order?: 'YMD' | 'DMY' | 'MDY'): { year: number; month: number; day: number; } | null;
+export function parseDate(text: string, system: CalendarSystemBase, options?: ParseDateOptions): { year: number; month: number; day: number; } | null;

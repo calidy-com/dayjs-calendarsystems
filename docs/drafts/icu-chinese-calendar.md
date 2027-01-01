@@ -40,12 +40,14 @@ chinese.format(new Date('2027-02-06'));   // 'Mo12 30, 2026', expected: month 1,
 | 1922 | After month 5, from 25 June | After month 6, from 24 July |
 | 1987 | After month 6, from 26 July | After month 7, from 24 August |
 
-**Sources:** the [conversion tables of the Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm) for all
-months from 1901 to 2100, and a calculation with the rules of GB/T 33661-2017 and the ephemeris of
-[Astronomy Engine](https://github.com/cosinekitty/astronomy). Both agree on all months above.
+**Source:** a calculation for all months from 1901 to 2100, with the rules of GB/T 33661-2017 and the positions of the sun and the moon
+from [Astronomy Engine](https://github.com/cosinekitty/astronomy). The new moons above are from it, and each is more than
+two minutes from midnight. On 1 January 2027 all months above were compared with the published tables of the
+[Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/conversion.htm) and those of
+[ytliu0](https://ytliu0.github.io/ChineseCalendar/) (ephemeris DE441). Both agree with them.
 
 **Likely cause:** in the first table, all new moons are within 14 minutes of midnight, so the error of
 `CalendarAstronomer` is probably some minutes. A table of precomputed years would avoid it.
 
-Not in the list: for the month that starts on 28 or 29 September 2057, ICU differs from the Observatory, but the new moon is less than a minute
-from midnight, and the Observatory says that this date is uncertain.
+Not in the list: the month that starts on 28 or 29 September 2057. The new moon is less than a minute from midnight. ICU and
+the calculation have the 29th, and the Observatory has the 28th.

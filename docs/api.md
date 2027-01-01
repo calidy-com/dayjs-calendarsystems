@@ -130,21 +130,12 @@ interface GridDay {
 }
 ```
 
-```ts
-interface MonthGridOptions {
-  /** The day on which weeks start, 0 = Sunday (the default). */
-  firstDay?: number;
-  /** A fixed number of weeks, such as 6. By default, as many as the month needs. */
-  weeks?: number;
-}
-```
-
 ### `getMonthGrid()`
 
-The weeks of the month of a date, in its calendar.
+The weeks of the month of a date, in its calendar. Throws without `firstDay` and `locale`.
 
 ```ts
-function getMonthGrid(date: Dayjs, options?: MonthGridOptions): GridDay[][];
+function getMonthGrid(date: Dayjs, options: MonthGridOptions): GridDay[][];
 ```
 
 ```ts
@@ -194,13 +185,26 @@ Whether a date exists in a calendar. The month is 1-based.
 function isValidDate(system: CalendarSystemBase, year: number, month: number, day: number): boolean;
 ```
 
+```ts
+interface ParseDateOptions {
+  /** The order of the numbers, "YMD" by default. It is never guessed. */
+  order?: 'YMD' | 'DMY' | 'MDY';
+  /**
+   * What a year of one or two digits means, such as `(year) => 1400 + year`. Without it,
+   * a date with such a year gives null.
+   */
+  expandYear?: (year: number) => number;
+}
+```
+
 ### `parseDate()`
 
-Reads a date of three numbers, such as "۱۴۰۵/۱۰/۱۱". The month is 1-based. Returns null
-if the text has another form or the date does not exist.
+Reads a date of three numbers, such as "۱۴۰۵/۱۰/۱۱", with `/`, `-`, `.` or a space between
+them, the same both times. The month is 1-based. Returns null if the text has any other
+form or the date does not exist.
 
 ```ts
-function parseDate(text: string, system: CalendarSystemBase, order?: 'YMD' | 'DMY' | 'MDY'): { year: number; month: number; day: number; } | null;
+function parseDate(text: string, system: CalendarSystemBase, options?: ParseDateOptions): { year: number; month: number; day: number; } | null;
 ```
 
 ## helpers/intl
@@ -289,14 +293,6 @@ The first day of the week and the weekend of a region, such as "fa-IR", from CLD
 
 ```ts
 function getWeekInfo(locale: string): WeekInfo;
-```
-
-### `getBundledWeekInfo()`
-
-The same from the table of this package, which `getWeekInfo()` uses if `Intl` has none.
-
-```ts
-function getBundledWeekInfo(locale: string): WeekInfo;
 ```
 
 ### `startOfWeek()`

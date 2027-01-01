@@ -2,13 +2,12 @@
  * Official values for the months of the Chinese calendar that ICU gets wrong between 1901
  * and 2100. ICU calculates the moon less exactly than the official calendar.
  *
- * Source: Hong Kong Observatory, Gregorian-Lunar Calendar Conversion Table, files
- * T1917e.txt, T1922e.txt, T1954e.txt, T1955e.txt, T1987e.txt, T1999e.txt, T2012e.txt,
- * T2018e.txt, T2027e.txt, T2030e.txt and T2070e.txt, retrieved on 2027-01-01 from
- * https://www.hko.gov.hk/en/gts/time/conversion.htm. A second source, calculated with the
- * ephemeris DE441, has the same values: https://ytliu0.github.io/ChineseCalendar/
+ * The values are calculated with the rules of the Chinese standard GB/T 33661-2017, and the
+ * positions of the sun and the moon from Astronomy Engine (MIT licence,
+ * https://github.com/cosinekitty/astronomy). test/chineseOfficial.test.js calculates them again.
  *
- * Not here: September 2057, for which the two sources differ.
+ * Not here: September 2057 and August 2097. Their new moons are less than a minute from
+ * midnight, so the calculation cannot decide, and the months stay as in ICU.
  *
  * @license see LICENSE file included in the project
  * @author Calidy.com, Amir Moradi (https://calidy.com/)
