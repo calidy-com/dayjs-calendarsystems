@@ -29,6 +29,17 @@ const hebrewIndex = (ordinal, monthsInYear) => {
 };
 
 /**
+ * ICU 74 (Node.js 21) has a wrong length for the month Heshvan of these Hebrew
+ * years. Earlier and later versions of ICU agree with each other.
+ */
+const KNOWN_ICU_ERRORS = { 74: { hebrew: [5806, 5807] } };
+
+const isKnownError = (id, year) => {
+  const version = (KNOWN_ICU_ERRORS[process.versions.icu.split('.')[0]] || {})[id];
+  return Boolean(version) && version.includes(year);
+};
+
+/**
  * Every native month between two Gregorian years, as ICU sees it.
  *
  * Only complete months of complete native years are returned. `month` uses the
@@ -71,6 +82,7 @@ function icuMonths(id, fromGregorianYear, toGregorianYear) {
   const result = [];
   years.forEach((months, year) => {
     if (months[0].number !== 1 || year === lastYear) return; // cut off by the range
+    if (isKnownError(id, year)) return;
     const yearLength = months.reduce((sum, m) => sum + m.length, 0);
     months.forEach((m, i) => {
       result.push({
