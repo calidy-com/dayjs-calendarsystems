@@ -256,6 +256,7 @@ function zonedOperations(known, zone, instant, { brief = false } = {}) {
   const time = wall - n * MS_PER_DAY;
   const m = known.monthOfDay(n);
   const dayOfMonth = n - m.start + 1;
+  const dayOfWeek = (((n + 4) % 7) + 7) % 7; // 1970-01-01 was a Thursday
   const at = (day, timeOfDay = time, options = undefined) =>
     resolve(zone, day * MS_PER_DAY + timeOfDay, options);
   const inMonth = (target) => at(target.start + Math.min(dayOfMonth, target.length) - 1);
@@ -264,6 +265,7 @@ function zonedOperations(known, zone, instant, { brief = false } = {}) {
 
   Object.entries({
     day: [n, n],
+    week: [n - dayOfWeek, n - dayOfWeek + 6],
     month: [m.start, m.start + m.length - 1],
     year: [m.yearStart, m.yearStart + m.yearLength - 1],
   }).forEach(([unit, [first, last]]) => {
@@ -401,6 +403,70 @@ const AFTER_CONVERSION = [
   "add(1, 'hour')", "add(1, 'day')", "subtract(1, 'month')", "startOf('hour')", "endOf('day')", "set('minute', 7)",
 ];
 
+/** First and last instant of the units around an instant in a zone, from ICU. */
+const unitsAround = (known, zone, instant) => {
+  const units = {};
+  zonedOperations(known, zone, instant).forEach(([name, expected]) => {
+    const [, edge, unit] = /^(start|end)Of\('(\w+)'\)$/.exec(name) || [];
+    if (!unit) return;
+    units[unit] = units[unit] || [];
+    units[unit][edge === 'start' ? 0 : 1] = expected;
+  });
+  return units;
+};
+
+const DAY = 24 * 3600000;
+const DISTANCES = [0, 1, -1, 1000, -60000, 3600000, -3600000, DAY, -DAY, 40 * DAY, -400 * DAY];
+
+/**
+ * Comparisons of calendar objects in a zone. Without a unit, they must equal those of
+ * plain Day.js objects of the same instants. With a unit, the expected result follows
+ * from the first and last instant of the unit according to ICU: Day.js itself can be
+ * an hour off there, and its months are not those of the calendar.
+ */
+function checkComparisons(tally, dayjs, known, zone, { date, reported, instant, make, name, index, label }) {
+  const check = (what, expected, actual) => tally.check(`${name}, ${what}`, expected, actual, `${label} ${what}`);
+  const results = (other, unit) => [
+    date.isSame(other, unit), date.isBefore(other, unit), date.isAfter(other, unit),
+    date.isSameOrBefore(other, unit), date.isSameOrAfter(other, unit),
+    date.isBetween(other, other, unit, '[]'), date.isBetween(other, other, unit, '()'),
+  ].join();
+  const expected = (start, end, other) => {
+    const [same, before, after] = [start <= other && other <= end, end < other, other < start];
+    return [same, before, after, same || before, same || after, same, false].join();
+  };
+  const reference = dayjs(reported);
+  const far = reported + 90 * DAY;
+  const ENDS = ['()', '[]', '[)', '(]'];
+  const UNITS = [undefined, 'millisecond', 'second', 'minute', 'hour'];
+
+  check('unix(), valueOf(), toDate()', [Math.floor(reported / 1000), reported, reported, true].join(),
+    () => [date.unix(), date.valueOf(), +date.toDate(), date.isValid()].join());
+  // All distances take turns. The instant itself is compared every time.
+  const turn = DISTANCES[index % DISTANCES.length];
+  new Set([0, turn]).forEach((distance) => {
+    const other = reported + distance;
+    const that = make(other);
+    [undefined, 'millisecond'].forEach((unit) => [that, dayjs(other), new Date(other)].forEach((value) => {
+      check(`comparisons by ${unit}`, expected(reported, reported, other), () => results(value, unit));
+    }));
+    check('isBetween()', ENDS.map((ends) => reference.isBetween(other, far, null, ends)).join(),
+      () => ENDS.map((ends) => date.isBetween(that, make(far), undefined, ends)).join());
+    check('min(), max()', [Math.min(reported, other), Math.max(reported, other)].join(),
+      () => [dayjs.min(date, that), dayjs.max(date, that)].map(Number).join());
+    check('diff()', UNITS.map((unit) => reference.diff(other, unit, true)).join(),
+      () => UNITS.map((unit) => date.diff(that, unit, true)).join());
+  });
+  // These take most of the time of the matrix, so one of five instants has them.
+  if (index % 5) return;
+  Object.entries(unitsAround(known, zone, instant)).forEach(([unit, [start, end]]) => {
+    new Set([0, turn]).forEach((distance) => {
+      const other = instant + distance;
+      check(`comparisons by ${unit}`, expected(start, end, other), () => results(make(other), unit));
+    });
+  });
+}
+
 /**
  * Objects of the timezone plugin, close to the clock changes of their zone and of
  * the zone of the process, where Day.js itself goes wrong. Nothing is skipped.
@@ -410,6 +476,8 @@ const AFTER_CONVERSION = [
  *    and never the time: same time of day, same civil day, same `valueOf()`.
  * 3. Arithmetic on that calendar object equals ICU again, even if Day.js showed or
  *    reported a wrong time, except for the `twins` in `dayjsDefects.js`.
+ *
+ * 4. Comparisons equal those of plain objects of the same instants.
  *
  * Returns the defects of Day.js too, which must be exactly the known ones.
  */
@@ -435,7 +503,7 @@ function checkClockChanges(dayjs, calendar, processZone, zone, { every = 1 } = {
     }, `${label} ${name}`);
   };
 
-  instants.forEach((instant) => {
+  instants.forEach((instant, index) => {
     const label = `${new Date(instant).toISOString()} ${zone}, process in ${processZone}`;
     const { converted, parsed, defects: wrong } = inspect(dayjs, zone, instant);
     defects.add(instant, wrong);
@@ -450,8 +518,12 @@ function checkClockChanges(dayjs, calendar, processZone, zone, { every = 1 } = {
       tally.check(`${name}, calendar, zone`, see(changed.valueOf()), () => show(native(changed).tz(zone)), label);
     });
 
+    const make = (one) => native(dayjs(one)).tz(zone);
+    const common = { instant, make, index, label };
+    checkComparisons(tally, dayjs, known, zone, { ...common, date: make(instant), reported: instant, name: 'calendar, zone' });
     if (wrong.twins) return;
     const date = native(converted);
+    checkComparisons(tally, dayjs, known, zone, { ...common, date, reported: converted.valueOf(), name: 'zone, calendar' });
     zonedOperations(known, zone, instant, { brief: true })
       .filter(([name]) => AFTER_CONVERSION.includes(name))
       .forEach(([name, expected, actual]) => {

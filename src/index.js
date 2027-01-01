@@ -68,9 +68,14 @@ const offsetAt = (timeZone, instant) => {
 /**
  * The instant at which a clock in the zone shows a time, given as `Date.UTC()` of
  * its fields. Like `Date`, it takes the first of two, and moves a time that the
- * clock skips forward; the end of a day moves back, to stay on the day.
+ * clock skips forward. The end of a unit is the last of two, and moves back, so that
+ * it is never before a time of that unit, and stays in it.
  */
 const instantOf = (timeZone, wallClock, isEnd) => {
+  if (isEnd) {
+    const last = wallClock - offsetAt(timeZone, wallClock + MS_PER_DAY);
+    if (last + offsetAt(timeZone, last) === wallClock) return last;
+  }
   const first = wallClock - offsetAt(timeZone, wallClock - MS_PER_DAY);
   const after = offsetAt(timeZone, first);
   const second = wallClock - after;
@@ -170,15 +175,23 @@ const sourceOf = ({ $d, $ms, $offset, $x }, hasExactOffsets) => {
 
 // Methods of Day.js and its plugins that work on the instant, not on calendar
 // fields. They run on the Gregorian equivalent and the calendar is put back.
+const RELATIVE_METHODS = ["from", "to", "fromNow", "toNow"];
 const INSTANT_METHODS = [
   "utc",
   "local",
   "tz",
   "utcOffset",
-  "from",
-  "to",
-  "fromNow",
-  "toNow",
+  ...RELATIVE_METHODS,
+];
+
+// Methods of plugins about the Gregorian date. Without an argument, they return it.
+const GREGORIAN_GETTERS = [
+  "isToday",
+  "isTomorrow",
+  "isYesterday",
+  "isoWeek",
+  "isoWeekYear",
+  "isoWeeksInYear",
 ];
 
 export default (options, dayjsClass, dayjsFactory) => {
@@ -200,38 +213,63 @@ export default (options, dayjsClass, dayjsFactory) => {
 
   /** A copy of a plain Day.js object that shows the same time. */
   const copy = (plain) => {
-    // `startOf()` of older versions, in a zone at UTC, returns an object in UTC mode
-    // that shows the local time of its `Date`. Its clones show another time.
-    const { $d, $u, $offset, $H, $m } = plain;
-    const isLocal =
-      $u && $offset === 0 && $H === $d.getHours() && $m === $d.getMinutes();
-    return Utils.w($d, isLocal ? { ...plain, $u: false } : plain);
+    const same = Utils.w(plain.$d, plain);
+    const { $offset, $x, $y, $M, $D, $H, $m, $s, $ms } = plain;
+    if ($offset === undefined || ($H === same.$H && $m === same.$m))
+      return same;
+    // `utcOffset(n, true)` of an object in UTC mode, and `startOf()` of older versions,
+    // leave a `Date` that does not belong to the time shown. Clones show another time.
+    const wallClock =
+      new Date(0).setUTCFullYear($y, $M, $D) +
+      (($H * 60 + $m) * 60 + $s) * 1000 +
+      $ms;
+    const date = fromWallClock(wallClock);
+    const $localOffset = (date - plain) / MS_PER_MINUTE - $offset;
+    const shown = Utils.w(date, {
+      ...plain,
+      $u: false,
+      $x: { ...$x, $localOffset },
+    });
+    return Object.assign(shown, { $H, $m, $s, $ms });
   };
 
   /** The same time, zone and locale as a plain Day.js object. */
   const toPlain = (value) => {
     if (!isNative(value)) return value;
     const plain = Utils.w(value.$d, value);
-    const { $instant } = value;
+    if (!value.isValid()) return plain;
+    // A local `Date` cannot show every time of another zone, see `readZone()`.
+    const { $G_y, $G_M, $G_D, $W, $H, $m, $s, $ms, $instant } = value;
+    Object.assign(plain, {
+      $y: $G_y,
+      $M: $G_M,
+      $D: $G_D,
+      $W,
+      $H,
+      $m,
+      $s,
+      $ms,
+    });
     if ($instant !== undefined) {
-      // A local `Date` cannot show every time of another zone, see `readZone()`.
-      const { $G_y, $G_M, $G_D, $W, $H, $m, $s, $ms } = value;
-      Object.assign(plain, {
-        $y: $G_y,
-        $M: $G_M,
-        $D: $G_D,
-        $W,
-        $H,
-        $m,
-        $s,
-        $ms,
-      });
       Object.defineProperties(plain, {
         $instant: { value: $instant },
         valueOf: { value: () => $instant },
       });
     }
     return plain;
+  };
+
+  /**
+   * `value` for the methods of Day.js that measure the time between two objects. They
+   * clone them first, and a clone of `toPlain()` can have another instant.
+   */
+  const toComparable = (value) => {
+    const plain = toPlain(value);
+    return isNative(value) &&
+      value.$instant !== undefined &&
+      proto.valueOf.call(plain) !== value.$instant
+      ? dayjsFactory(value.$instant, { locale: value.$L })
+      : plain;
   };
 
   let hasExactOffsets;
@@ -484,7 +522,11 @@ export default (options, dayjsClass, dayjsFactory) => {
     },
 
     clone() {
-      return toNative(Utils.w(this.$d, this), this.$C, this.$instant);
+      return toNative(toPlain(this), this.$C, this.$instant);
+    },
+
+    toDate(type) {
+      return toPlain(this).toDate(type);
     },
 
     valueOf() {
@@ -503,7 +545,8 @@ export default (options, dayjsClass, dayjsFactory) => {
 
     locale(preset, object) {
       if (!preset) return this.$L;
-      const plain = toPlain(this).locale(preset, object);
+      const plain = toPlain(this);
+      plain.$L = plain.locale(preset, object).$L;
       return toNative(plain, this.$C, this.$instant);
     },
 
@@ -517,6 +560,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     },
 
     startOf(units, startOf) {
+      // `isSame(date)` and other comparisons without a unit come here too.
+      if (["", "millisecond"].includes(Utils.p(units))) return this.clone();
       return change(this, (date) => {
         const isStart = Utils.u(startOf) || startOf;
         const time = isStart ? START_OF_DAY : END_OF_DAY;
@@ -562,9 +607,23 @@ export default (options, dayjsClass, dayjsFactory) => {
             );
           }
           default: {
-            // Units of other plugins, which build on the units above.
-            const result = proto.startOf.call(date, units, startOf);
-            return isNative(result) ? result : toNative(result, date.$C);
+            // Units of other plugins, which build on the units above. The `timezone`
+            // plugin would read the date as Gregorian, so they run without the zone.
+            const zone = date.$x.$timezone;
+            const unzoned = zone
+              ? toNative(
+                  Utils.w(new Date(wallClockOf(date)), {
+                    $L: date.$L,
+                    $u: true,
+                  }),
+                  date.$C,
+                )
+              : date;
+            const result = proto.startOf.call(unzoned, units, startOf);
+            if (+result === +unzoned) return this.clone(); // also for unknown units
+            return zone
+              ? atInstant(date, instantOf(zone, +result, !isStart))
+              : result;
           }
         }
       });
@@ -591,7 +650,11 @@ export default (options, dayjsClass, dayjsFactory) => {
               : toNative(toPlain(date).add(number, unit), date.$C);
           default: {
             const result = proto.add.call(date, number, units);
-            return isNative(result) ? result : toNative(result, date.$C);
+            if (isNative(result)) return result;
+            // Day.js takes any other unit for milliseconds.
+            return date.$x.$timezone
+              ? atInstant(date, +date + Number(number))
+              : toNative(result, date.$C);
           }
         }
       });
@@ -624,7 +687,7 @@ export default (options, dayjsClass, dayjsFactory) => {
           case "millisecond":
             return moveClock(date, number - date.$ms, unit);
           default:
-            return toNative(toPlain(date).set(units, value), date.$C);
+            return this.clone(); // as in Day.js
         }
       });
       // `$set` changes the object it is called on; `set` clones first.
@@ -636,7 +699,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     diff(input, units, float) {
       const unit = Utils.p(units);
       if (unit !== "month" && unit !== "year") {
-        return toPlain(this).diff(toPlain(input), units, float);
+        return toComparable(this).diff(toComparable(input), units, float);
       }
       const that = toPlain(dayjsFactory(input)).toCalendarSystem(this.$C);
       if (!this.isValid() || !that.isValid()) return NaN;
@@ -661,8 +724,10 @@ export default (options, dayjsClass, dayjsFactory) => {
           const plain =
             isNewOffset && !keepLocalTime
               ? dayjsFactory(+this, { locale: this.$L })
-              : toPlain(this);
-          const result = plain[name](...args.map(toPlain));
+              : (RELATIVE_METHODS.includes(name) ? toComparable : toPlain)(
+                  this,
+                );
+          const result = plain[name](...args.map(toComparable));
           if (!dayjsFactory.isDayjs(result)) return result;
           if (result === plain) return this; // not an offset
           if (isNewOffset) result.$x = { ...result.$x, $timezone: undefined };
@@ -675,6 +740,19 @@ export default (options, dayjsClass, dayjsFactory) => {
             : +this;
           return toNative(result, this.$C, instant);
         };
+      },
+    });
+  });
+
+  // These mean the Gregorian date, also of an object with a calendar.
+  GREGORIAN_GETTERS.forEach((name) => {
+    Object.defineProperty(calendarProto, name, {
+      get() {
+        if (!proto[name]) return undefined;
+        return (...args) =>
+          args[0] === undefined
+            ? toPlain(this)[name]()
+            : proto[name].apply(this, args);
       },
     });
   });

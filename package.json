@@ -28,21 +28,21 @@
   ],
   "size-limit": [
     {
-      "limit": "5.4 KB",
+      "limit": "6 KB",
       "path": "dayjs-calendarsystems.umd.min.js",
       "ignore": [
         "dayjs"
       ]
     },
     {
-      "limit": "5.4 KB",
+      "limit": "6 KB",
       "path": "dayjs-calendarsystems.cjs.min.js",
       "ignore": [
         "dayjs"
       ]
     },
     {
-      "limit": "5.4 KB",
+      "limit": "6 KB",
       "path": "dayjs-calendarsystems.esm.min.js",
       "ignore": [
         "dayjs"

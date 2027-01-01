@@ -266,6 +266,10 @@ describe("the instant of an object in a named zone", () => {
         expect(native.set("minute", 30).format("HH:mm Z")).toBe("12:30 -04:00");
         // Hours and shorter units are added to `valueOf()`, which is that of Day.js.
         expect(native.add(1, "hour").valueOf()).toBe(date.valueOf() + 3600000);
+        if (zone === "UTC") {
+          expect(date.add(1, "hour").format("HH:mm Z")).toBe("13:00 -05:00"); // the same instant
+          expect(native.add(1, "hour").format("HH:mm Z")).toBe("14:00 -04:00");
+        }
         expect(native.diff(date, "month", true)).toBe(0);
       });
     });

@@ -11,6 +11,10 @@
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import isBetween from "dayjs/plugin/isBetween";
+import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
+import minMax from "dayjs/plugin/minMax";
 import calendarSystems from "../src/index";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
@@ -33,6 +37,9 @@ const processZones = process.env.MATRIX_ZONE
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
+[isBetween, isSameOrAfter, isSameOrBefore, minMax].forEach((plugin) =>
+  dayjs.extend(plugin),
+);
 dayjs.extend(calendarSystems);
 dayjs.registerCalendarSystem("persian", new PersianCalendarSystem());
 dayjs.registerCalendarSystem("islamic", new HijriCalendarSystem());

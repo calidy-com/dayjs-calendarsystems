@@ -171,13 +171,16 @@ const instantsOf = (timeZone, wall) => {
 
 /**
  * The one instant that the library must take for a time in a zone. Of two, it is
- * the first, as in `Date`, or the one with the offset `preferred`. A time that the
- * clock skips moves forward by what was skipped; an end moves back to the last
- * millisecond before the change.
+ * the first, as in `Date`, or the last for an end, or the one with the offset
+ * `preferred`. A time that the clock skips moves forward by what was skipped; an end
+ * moves back to the last millisecond before the change.
  */
 const resolve = (timeZone, wall, { isEnd = false, preferred } = {}) => {
   const found = instantsOf(timeZone, wall);
-  if (found.length) return found.includes(wall - preferred) ? wall - preferred : found[0];
+  if (found.length) {
+    if (found.includes(wall - preferred)) return wall - preferred;
+    return found[isEnd ? found.length - 1 : 0];
+  }
   const changes = clockChanges(timeZone);
   const index = changes.findIndex(({ at, offset }, i) =>
     i > 0 && wall >= at + changes[i - 1].offset && wall < at + offset);

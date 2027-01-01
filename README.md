@@ -570,14 +570,37 @@ dayjs(date).tz('America/New_York').add(5, 'month').toCalendarSystem('persian'); 
 ```
 
 In the second line Day.js calculates. It keeps the offset from before a clock change, so the
-time of day is right but the instant can be an hour off. Close to clock changes of the
-server, `.tz(zone)` of Day.js can also show or report another hour, and the calendar then
-does the same. For dates since 1970, servers that run in UTC do not have this second problem.
+time of day is right but the instant can be an hour off. For 10 January 2025 at 12:00 in New
+York, both lines show 12:00, but Day.js prints `12:00 -05:00` in June, when New York is at
+-04:00. If you go on from there:
+
+| | `.add(1, 'day')` | `.add(1, 'hour')` |
+|---|---|---|
+| Day.js | 12:00 -05:00 | 13:00 -05:00 |
+| The object with a calendar | 12:00 -04:00 | 14:00 -04:00, the same instant |
+
+Days count from the time shown, and hours from the instant. That instant is 13:00 on the
+clocks of New York, so an hour later they show 14:00.
+
+Close to clock changes of the server, `.tz(zone)` of Day.js can also show or report another
+hour, and the calendar then does the same. With the server in London:
+
+| | Day.js and the calendar | Right |
+|---|---|---|
+| `dayjs('2024-03-30T21:45Z').tz('Asia/Tehran')` shows | 02:15 | 01:15 |
+| `dayjs('2023-10-29T01:00Z').tz('UTC').toISOString()`, before Day.js 1.11.22 | 02:00Z | 01:00Z |
+
+For dates since 1970, servers that run in UTC do not have this problem.
+
+Comparisons without a unit (`isSame(date)`, `isBefore(date)`) compare instants, whatever the
+calendar. With a unit, they use the units of the calendar: `isSame(date, 'month')` means the
+same Persian month.
 
 When clocks change in the zone of the instance:
 
-- Of a time that the clock shows twice, the first is taken, as in `Date`. `startOf` and
-  `endOf` of an hour or less, and `set` of a minute or less, stay in the same one.
+- Of a time that the clock shows twice, the first is taken, as in `Date`, and the last for
+  the end of a day or a longer unit. `startOf` and `endOf` of an hour or less, and `set` of a
+  minute or less, stay in the same one.
 - A time that the clock skips moves forward. The end of a day moves back, to stay on the day.
 - Old offsets have seconds (Tehran was at +03:25:44 until 1935). Times and instants are
   exact; only `format('Z')` is rounded to the minute.
