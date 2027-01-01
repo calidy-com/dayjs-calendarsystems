@@ -19,19 +19,19 @@ All types of contributions are encouraged and valued. See the [Table of Contents
 - [I Want To Contribute](#i-want-to-contribute)
   - [Reporting Bugs](#reporting-bugs)
   - [Suggesting Enhancements](#suggesting-enhancements)
+  - [Changing Code](#changing-code)
 
 
 ## Code of Conduct
 
 This project and everyone participating in it is governed by the
-[Dayjs Calendar Systems Code of Conduct](https://github.com/calidy-com/dayjs-calendarsystems/blob/master/CODE_OF_CONDUCT.md).
-By participating, you are expected to uphold this code. Please report unacceptable behavior
-to .
+[Dayjs Calendar Systems Code of Conduct](https://github.com/calidy-com/dayjs-calendarsystems/blob/main/CODE_OF_CONDUCT.md).
+By participating, you are expected to uphold this code.
 
 
 ## I Have a Question
 
-> If you want to ask a question, we assume that you have read the available [Documentation](https://github.com/calidy-com/dayjs-calendarsystems/README.md).
+> If you want to ask a question, we assume that you have read the available [Documentation](https://github.com/calidy-com/dayjs-calendarsystems/blob/main/docs/README.md).
 
 Before you ask a question, it is best to search for existing [Issues](https://github.com/calidy-com/dayjs-calendarsystems/issues) that might help you. In case you have found a suitable issue and still need clarification, you can write your question in this issue. It is also advisable to search the internet for answers first.
 
@@ -71,7 +71,7 @@ Depending on how large the project is, you may want to outsource the questioning
 A good bug report shouldn't leave others needing to chase you up for more information. Therefore, we ask you to investigate carefully, collect information and describe the issue in detail in your report. Please complete the following steps in advance to help us fix any potential bug as fast as possible.
 
 - Make sure that you are using the latest version.
-- Determine if your bug is really a bug and not an error on your side e.g. using incompatible environment components/versions (Make sure that you have read the [documentation](https://github.com/calidy-com/dayjs-calendarsystems/README.md). If you are looking for support, you might want to check [this section](#i-have-a-question)).
+- Determine if your bug is really a bug and not an error on your side e.g. using incompatible environment components/versions (Make sure that you have read the [documentation](https://github.com/calidy-com/dayjs-calendarsystems/blob/main/docs/README.md). If you are looking for support, you might want to check [this section](#i-have-a-question)).
 - To see if other users have experienced (and potentially already solved) the same issue you are having, check if there is not already a bug report existing for your bug or error in the [bug tracker](https://github.com/calidy-com/dayjs-calendarsystems/issues?q=label%3Abug).
 - Also make sure to search the internet (including Stack Overflow) to see if users outside of the GitHub community have discussed the issue.
 - Collect information about the bug:
@@ -84,7 +84,7 @@ A good bug report shouldn't leave others needing to chase you up for more inform
 <!-- omit in toc -->
 #### How Do I Submit a Good Bug Report?
 
-> You must never report security related issues, vulnerabilities or bugs including sensitive information to the issue tracker, or elsewhere in public. Instead sensitive bugs must be sent by email to .
+> You must never report security related issues, vulnerabilities or bugs including sensitive information to the issue tracker, or elsewhere in public. Contact the maintainers through [calidy.com/engineering](https://calidy.com/engineering) instead.
 <!-- You may add a PGP key to allow the messages to be sent encrypted as well. -->
 
 We use GitHub issues to track bugs and errors. If you run into an issue with the project:
@@ -111,7 +111,7 @@ This section guides you through submitting an enhancement suggestion for Dayjs C
 #### Before Submitting an Enhancement
 
 - Make sure that you are using the latest version.
-- Read the [documentation](https://github.com/calidy-com/dayjs-calendarsystems/README.md) carefully and find out if the functionality is already covered, maybe by an individual configuration.
+- Read the [documentation](https://github.com/calidy-com/dayjs-calendarsystems/blob/main/docs/README.md) carefully and find out if the functionality is already covered, maybe by an individual configuration.
 - Perform a [search](https://github.com/calidy-com/dayjs-calendarsystems/issues) to see if the enhancement has already been suggested. If it has, add a comment to the existing issue instead of opening a new one.
 - Find out whether your idea fits with the scope and aims of the project. It's up to you to make a strong case to convince the project's developers of the merits of this feature. Keep in mind that we want features that will be useful to the majority of our users and not just a small subset. If you're just targeting a minority of users, consider writing an add-on/plugin library.
 
@@ -126,6 +126,25 @@ Enhancement suggestions are tracked as [GitHub issues](https://github.com/calidy
 - You may want to **include screenshots and animated GIFs** which help you demonstrate the steps or point out the part which the suggestion is related to. You can use [this tool](https://www.cockos.com/licecap/) to record GIFs on macOS and Windows, and [this tool](https://github.com/colinkeenan/silentcast) or [this tool](https://github.com/GNOME/byzanz) on Linux. <!-- this should only be included if the project has a GUI -->
 - **Explain why this enhancement would be useful** to most Dayjs Calendar Systems users. You may also want to point out the other projects that solved it better and which could serve as inspiration.
 
+
+### Changing Code
+
+```bash
+npm install --legacy-peer-deps
+npm test                                    # all tests, with a sample of the clock changes
+npm run lint && npm run test:types
+npm run build && npm run test:package       # the package as npm would publish it
+npm run test:docs                           # every sample in the documentation, after a build
+```
+
+- **Never type an expected date of another calendar from memory.** Take it from ICU (`Intl`) or from a published table, and name
+  the table in the test.
+- A new calendar needs its class, its types, an entry in `src/helpers/calendars.js`, and a page in `docs/calendars/`. If ICU has the calendar, add it to
+  `CALENDARS` in `scripts/icu-crosscheck/checks.js`: CI then compares every day.
+- Change the types in `types/` with the code, and run `npm run docs:api` to write the reference again.
+- Start the title of a pull request with `feat:`, `fix:` or `docs:`, as in
+  [Conventional Commits](https://www.conventionalcommits.org). The changelog and the version number are made from it, so do not edit
+  `CHANGELOG.md`. A change that can break programs has a `!`, such as `feat!:`, and an entry in the migration guide.
 
 <!-- omit in toc -->
 ## Attribution

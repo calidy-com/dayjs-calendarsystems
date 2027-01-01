@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One date, 17 calendars</title>
+  <meta name="description" content="Convert a date between the calendars of @calidy/dayjs-calendarsystems, and copy the code.">
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <header>
+    <h1>One date, 17 calendars</h1>
+    <p>Change any row, and the others follow. Your dates stay in this page.</p>
+  </header>
+  <main>
+    <form id="controls">
+      <label>Gregorian date <input type="date" id="iso" required></label>
+      <label>Language of the names
+        <select id="locale">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+          <option value="am">አማርኛ</option>
+          <option value="zh">中文</option>
+          <option value="fr">Français</option>
+          <option value="he">עברית</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="fa">فارسی</option>
+          <option value="th">ไทย</option>
+        </select>
+      </label>
+      <button type="button" id="today">Today</button>
+    </form>
+
+    <p id="message" role="alert"></p>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Calendar</th><th scope="col">Date</th><th scope="col">Year, month, day</th><th scope="col">Code</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Months are numbers in the order of the calendar. Hebrew months count from Nisan, and a Chinese month after a leap month is one higher than its name.</p>
+
+    <section aria-labelledby="code-title">
+      <div class="bar">
+        <h2 id="code-title">Code</h2>
+        <button type="button" id="copy">Copy code</button>
+      </div>
+      <pre tabindex="0" aria-labelledby="code-title"><code id="code"></code></pre>
+    </section>
+  </main>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+  <script src="page.min.js"></script>
+</body>
+</html>

@@ -1,20 +1,19 @@
-/** The custom calendar in the README must compile against the published types, and work. */
+/** The custom calendar in the documentation must compile against the published types, and work. */
 import fs from "fs";
 import path from "path";
 import ts from "typescript";
 
 const ROOT = path.join(__dirname, "..");
-const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
-const example = readme
+const page = fs.readFileSync(
+  path.join(ROOT, "docs/custom-calendars.md"),
+  "utf8",
+);
+const example = page
   .match(/```(?:javascript|typescript)\n[\s\S]*?```/g)
   .find((block) => block.includes("extends CalendarSystemBase"))
   .replace(/^```.*\n|```$/g, "");
 
-// The example continues the setup shown at the top of the README.
 const source = `
-  import dayjs from 'dayjs';
-  import calendarSystems from '@calidy/dayjs-calendarsystems';
-  dayjs.extend(calendarSystems);
   ${example}
   export { customDate, MyCustomCalendarSystem };
 `;
@@ -51,11 +50,11 @@ const compile = (fileName, options) => {
 
 test("as TypeScript", () => {
   // The parameter types are in JSDoc comments, which only count in JavaScript files.
-  expect(compile("readme.ts", { noImplicitAny: false })).toEqual([]);
+  expect(compile("example.ts", { noImplicitAny: false })).toEqual([]);
 }, 60000);
 
 test("as JavaScript with strict type checks", () => {
-  expect(compile("readme.js", { allowJs: true, checkJs: true })).toEqual([]);
+  expect(compile("example.js", { allowJs: true, checkJs: true })).toEqual([]);
 }, 60000);
 
 test("the class exists at run time as the types say", () => {

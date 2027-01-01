@@ -238,6 +238,7 @@
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-terser": "^0.4.4",
     "@size-limit/preset-small-lib": "^11.1.4",
+    "astronomy-engine": "^2.1.19",
     "babel-jest": "^29.7.0",
     "babel-preset-minify": "^0.5.2",
     "cross-env": "^7.0.3",

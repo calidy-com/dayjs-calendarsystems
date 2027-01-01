@@ -49,6 +49,7 @@ tsconfig.tsbuildinfo
 /calendarUtils
 /esm
 /helpers
+/examples/playground/page.min.js
 /index.d.ts
 /*.min.js
 

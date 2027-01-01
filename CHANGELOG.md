@@ -1,55 +1,33 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+The newest version is first. Since version 2.1.1, [release-please](https://github.com/googleapis/release-please) writes this file
+from the commits. To update from version 2, read the [migration guide](docs/migration-3.md).
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.1.1](https://github.com/calidy-com/dayjs-calendarsystems/compare/v2.1.0...v2.1.1) (2026-01-25)
 
----
+### Continuous Integration
 
-# 📦 Release 2.0.1
+* publish to npm with release-please ([#20](https://github.com/calidy-com/dayjs-calendarsystems/pull/20))
 
-## 🚀 What's New
+## [2.1.0](https://github.com/calidy-com/dayjs-calendarsystems/compare/v2.0.1...v2.1.0) (2026-01-25)
 
-### 🐛 Bug Fixes
-- Add daysInMonth methods and fix calendar system registry lookup
-- Correct calendar system tests based on real-world calendar rules
-- Resolve additional CI test failures
+### Features
 
-### 📝 Other Changes
-- Merge pull request #12 from calidy-com/claude/investigate-issue-7-011CUoiHAFiFDxEGTnDj8ckR
-- Merge pull request #13 from calidy-com/claude/fix-calendar-tests-011CUoiHAFiFDxEGTnDj8ckR
+* add the Chinese calendar ([#15](https://github.com/calidy-com/dayjs-calendarsystems/pull/15))
 
+### Bug Fixes
 
-## 📥 Installation
+* toCalendarSystem() no longer changes the locale of other objects ([#19](https://github.com/calidy-com/dayjs-calendarsystems/pull/19))
 
-```bash
-npm install @calidy/dayjs-calendarsystems@2.0.1
-```
+### Documentation
 
-or
+* document the Ethiopian calendar ([#14](https://github.com/calidy-com/dayjs-calendarsystems/pull/14)) and rewrite the README ([#16](https://github.com/calidy-com/dayjs-calendarsystems/pull/16))
 
-```bash
-yarn add @calidy/dayjs-calendarsystems@2.0.1
-```
+## [2.0.1](https://github.com/calidy-com/dayjs-calendarsystems/compare/v2.0.0...v2.0.1) (2025-11-05)
 
-## 🔗 Links
+### Bug Fixes
 
-- 📦 [npm Package](https://www.npmjs.com/package/@calidy/dayjs-calendarsystems/v/2.0.1)
-- 📖 [Documentation](https://github.com/calidy-com/dayjs-calendarsystems/blob/main/README.md)
-- 🐛 [Report Issues](https://github.com/calidy-com/dayjs-calendarsystems/issues)
-- 💬 [Discussions](https://github.com/calidy-com/dayjs-calendarsystems/discussions)
-
-## 👥 Contributors
-
-Thank you to all contributors who made this release possible! 🎉
-
----
-
-**Full Changelog**: https://github.com/calidy-com/dayjs-calendarsystems/compare/v2.0.0...v2.0.1
-# Changelog
-
-All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
+* add daysInMonth() and find registered calendars correctly
 
 ## [2.0.0](https://github.com/calidy-com/dayjs-calendarsystems/compare/v1.11.3...v2.0.0) (2025-11-05)
 

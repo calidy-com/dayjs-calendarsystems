@@ -34,8 +34,8 @@ dayjs.fromCalendarSystem('dangi', 2027, 1, 1).format('YYYY-MM-DD');   // '2027-0
 Months come from ICU. The comparison covers the arithmetic around them, for 73,767 days from 10 February 1899
 to 28 January 2101, in both directions. There are no differences.
 
-ICU calculates the moon and the sun. Its results can change with its version for years in which a new moon is close to
-midnight, mostly far from today. A server and a browser with different versions can then differ.
+These dates are not verified against an official table. ICU is [wrong in some months](chinese.md#accuracy) of the Chinese
+calendar, and can be wrong here in the same way, when a new moon is close to midnight in Korea.
 
 ## Years
 

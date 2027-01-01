@@ -7,7 +7,7 @@ the types know and that [`supportedCalendars()`](../helpers.md#a-list-of-all-cal
 |---|---|---|---|
 | [Amazigh](amazigh.md) | `amazigh` | 19 Dujember 2976 | Own rules |
 | [Buddhist](buddhist.md) | `buddhist` | 1 January 2570 | Equals ICU |
-| [Chinese](chinese.md) | `chinese` | 24 Eleventh Month 2026 | Reads ICU |
+| [Chinese](chinese.md) | `chinese` | 24 Eleventh Month 2026 | Reads ICU, [wrong in some months](chinese.md#accuracy) |
 | [Coptic](coptic.md) | `coptic` | 23 Kiahk 1743 | Equals ICU |
 | [Ethiopian](ethiopian.md) | `ethiopian` | 23 Tahsas 2019 | Equals ICU |
 | [Ethiopian, Amete Alem](ethiopian-amete-alem.md) | `ethiopian-amete-alem` | 23 Tahsas 7519 | Equals ICU |
@@ -17,7 +17,7 @@ the types know and that [`supportedCalendars()`](../helpers.md#a-list-of-all-cal
 | [Islamic, civil](islamic-civil.md) | `islamic-civil` | 22 Rajab 1448 | Equals ICU |
 | [Islamic, tabular](islamic-tabular.md) | `islamic-tabular` | 23 Rajab 1448 | Equals ICU |
 | [Japanese](japanese.md) | `japanese` | 1 January 2027 | Equals ICU |
-| [Korean](dangi.md) | `dangi` | 24 Eleventh Month 2026 | Reads ICU |
+| [Korean](dangi.md) | `dangi` | 24 Eleventh Month 2026 | Reads ICU, not verified against an official table |
 | [Mars](mars.md) | `mars` | 7 Makara 0222 | Checked against published dates |
 | [Minguo](roc.md) | `roc` | 1 January 0116 | Equals ICU |
 | [Persian](persian.md) | `persian` | 11 Dey 1405 | Equals ICU |
@@ -42,5 +42,6 @@ npm run test:icu                      # the source, in your time zone
 npm run build && npm run crosscheck   # the built package, in eight time zones, with all counts
 ```
 
-An official calendar can still differ from ICU, for example if a country changes a future year. If you find such a date,
+An official calendar can still differ from ICU. For the Chinese calendar we compared 200 years and
+[list the months that differ](chinese.md#accuracy). One of them is the first month of 2027. If you find such a date,
 please [open an issue](https://github.com/calidy-com/dayjs-calendarsystems/issues) with the source.

@@ -10,6 +10,7 @@ export interface SexagenaryCycle {
     cycleName: string;
 }
 
+/** The Chinese calendar. Its months come from the ICU data of `Intl`. */
 export default class ChineseCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;
@@ -24,7 +25,9 @@ export default class ChineseCalendarSystem extends CalendarSystemBase {
     convertToJulian(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): number;
     isLeapYear(year?: number | null): boolean;
     daysInMonth(year: number, month: number): number;
+    /** The place of a year in the cycle of 60, for example `{ cycleName: "Dīng-Wèi", … }` for 2027. */
     getSexagenaryCycle(year: number): SexagenaryCycle;
+    /** The animal of a year in English, for example "Goat" for 2027. */
     getZodiacAnimal(year: number): string;
     monthNames(locale?: string, calendar?: string, firstMonthName?: string, calendarYear?: number): string[];
     getLocalizedMonthName(monthIndex: number): string;

@@ -36,7 +36,7 @@ const date = dayjs('2027-01-01T18:30').toCalendarSystem('persian');
 | | Version 2 | Version 3 |
 |---|---|---|
 | Hijri, Persian, Ethiopian | Could be wrong, mostly when converting to Gregorian | Equal ICU |
-| Chinese | Approximate | Equal ICU |
+| Chinese | Approximate | Equal ICU, which is [wrong in some months](calendars/chinese.md#accuracy) |
 | Mars | Converted back one or two days early | Convert back to the same date |
 | Amazigh | Two rules for leap years that disagreed | A year is leap if the Gregorian year in which it starts is leap. Dates after the second month can move by a day |
 | `dayjs.fromCalendarSystem()` | Could be a day off, and ignored the time | Exact, with the time |

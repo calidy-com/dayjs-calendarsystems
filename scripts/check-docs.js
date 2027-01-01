@@ -267,6 +267,40 @@ function checkLinks() {
   });
 }
 
+/** The page of the examples: every calendar there and back, and the code that it shows. */
+function checkPlayground() {
+  const convert = JSON.stringify(path.join(ROOT, 'examples/playground/convert.mjs'));
+  const list = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { CALENDARS, codeFor, convertToAll, convertToIso, fieldsOf } from ${convert};
+    const dates = ['1999-12-31', '2024-02-29', '2027-01-01'];
+    console.log(JSON.stringify(dates.flatMap((iso) => convertToAll(iso).map(({ name, text }) => ({
+      name, iso, text, back: convertToIso(name, ...fieldsOf(name, iso)).iso, code: codeFor(name, iso),
+    })))));
+  `], { encoding: 'utf8', cwd: ROOT });
+  if (list.status) {
+    problems.push(`examples/playground: ${list.stderr}`);
+    return;
+  }
+  const rows = JSON.parse(list.stdout);
+  if (rows.length !== 3 * supportedCalendars().length) problems.push('examples/playground: a calendar is missing');
+  rows.forEach(({ name, iso, text, back, code }) => {
+    if (!text) problems.push(`examples/playground: no text for ${name}`);
+    // One day of 37 on Mars has the date of the day before.
+    if (back !== iso && name !== 'mars') problems.push(`examples/playground: ${iso} in ${name} gives ${back}`);
+  });
+  // The code for one date, as a page of samples
+  const samples = rows.filter(({ iso }) => iso === '2027-01-01').map(({ name, code }) => [`playground-${name}`, code]);
+  samples.forEach(([page, code]) => {
+    const imports = code.split('\n').filter((line) => line.startsWith('import')).join('\n');
+    const body = code.split('\n').filter((line) => !line.startsWith('import')).join('\n');
+    const compared = run(`${page}.mjs`, `${imports}\n${RUNTIME}\n${withChecks(body, page, 1)}
+process.stdout.write('COUNT ' + $count + '\\n');\n`, page);
+    if (compared !== 2) problems.push(`${page}: ${compared} results instead of 2`);
+  });
+  const script = spawnSync(process.execPath, ['examples/all-calendars.mjs', '2027-01-01'], { encoding: 'utf8', cwd: ROOT });
+  if (!script.stdout.includes('Dey 11, 1405')) problems.push(`examples/all-calendars.mjs: ${script.stderr}`);
+}
+
 try {
   const modules = path.join(directory, 'node_modules');
   fs.mkdirSync(path.join(modules, '@calidy'), { recursive: true });
@@ -280,6 +314,9 @@ try {
     console.log(`${page.padEnd(44)}${String(samples).padStart(4)} samples ${String(compared).padStart(4)} results`));
   checkNumbers();
   checkLinks();
+  const reference = spawnSync(process.execPath, [path.join(__dirname, 'generate-api-docs.js'), '--check'], { encoding: 'utf8' });
+  if (reference.status) problems.push(reference.stderr.trim());
+  checkPlayground();
 } finally {
   fs.rmSync(directory, { recursive: true, force: true });
 }

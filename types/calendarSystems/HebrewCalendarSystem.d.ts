@@ -3,6 +3,7 @@ import CalendarSystemBase from './CalendarSystemBase';
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
+/** The Hebrew calendar. Months count from Nisan, and the year starts with Tishri. */
 export default class HebrewCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;
