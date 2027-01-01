@@ -98,7 +98,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Korean** (Dangi) 🇰🇷 | Korea | ✅ Production | `DangiCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
 | **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ✅ Production | `MarsCalendarSystem` |
-| **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
+| **Indian** (Saka) 🇮🇳 | India, civil calendar | ✅ Production | `IndianCalendarSystem` |
 
 **Total reach: 3.5+ billion potential users worldwide!**
 
@@ -107,7 +107,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 ## ✨ Features
 
 ### Core Features
-- ✅ **9 calendar systems** (8 implemented + 1 in development)
+- ✅ **9 calendar systems**, and Gregorian
 - ✅ **Full Day.js API compatibility** - use all methods you know and love
 - ✅ **Bidirectional conversions** - convert between any calendar systems
 - ✅ **TypeScript support** with complete type definitions
@@ -142,6 +142,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
   - [Chinese Calendar](#5-chinese-calendar)
   - [Amazigh Calendar](#6-amazigh-calendar-berber)
   - [Mars Calendar](#7-mars-calendar-darian)
+  - [Indian National Calendar](#8-indian-national-calendar-saka)
 - [API Reference](#-api-reference)
 - [Advanced Usage](#-advanced-usage)
 - [Custom Calendar Systems](#-creating-custom-calendar-systems)
@@ -216,9 +217,9 @@ calendars.forEach(({ name, system }) => {
 
 ### Accuracy
 
-The Hijri (Umm al-Qura), Persian, Hebrew, Ethiopian, Chinese and Korean calendars are checked against
-[ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
-day from 1900 to 2100, and for Hijri every day of AH 1300–1600. Conversions do not
+The Hijri (Umm al-Qura), Persian, Hebrew, Ethiopian, Chinese, Korean and Indian calendars are checked
+against [ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
+day from 1900 to 2100, for Hijri every day of AH 1300–1600, and for Indian every day from 1700 to 2400. Conversions do not
 need `Intl`, so they give the same dates in runtimes without full ICU data, except for the
 Chinese and Korean calendars, which read their months from it.
 
@@ -451,6 +452,26 @@ console.log(landing.format('D MMMM YYYY')); // "13 Sagittarius 0219"
 - Checked against 43 published dates of Mars missions
 
 **📖 [Complete Mars Calendar Documentation](MARS_CALENDAR.md)**
+
+---
+
+### 8. Indian National Calendar (Saka)
+
+The official civil calendar of India since 1957, used next to the Gregorian calendar.
+
+```javascript
+import IndianCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/IndianCalendarSystem';
+
+dayjs.registerCalendarSystem('indian', new IndianCalendarSystem());
+
+// The day on which India adopted it
+const date = dayjs('1957-03-22').toCalendarSystem('indian');
+console.log(date.format('D MMMM YYYY')); // "1 Chaitra 1879"
+```
+
+- 12 months. Years count from 78 CE and start on 22 March, or on 21 March in a Gregorian leap year
+- Month names come from `Intl`, for example in Hindi, Bengali or Tamil
+- Regional and religious calendars of India, such as Vikram Samvat, are lunisolar and not included
 
 ---
 
@@ -1093,9 +1114,9 @@ This project is **DUAL LICENSED**:
 ## 🗺️ Roadmap
 
 ### Planned Features
-- [ ] Indian calendar system (Vikram Samvat)
 - [ ] Thai calendar system
 - [ ] Japanese calendar system (with era support)
+- [ ] Vikram Samvat (India)
 - [ ] Date string parsing for non-Gregorian calendars
 - [ ] Advanced locale support with RTL
 - [ ] Calendar-specific formatting tokens
@@ -1108,7 +1129,7 @@ This project is **DUAL LICENSED**:
 
 ## 📊 Statistics
 
-- **8 calendar systems** (7 production-ready + 1 in development)
+- **9 calendar systems**, and Gregorian
 - **3.5+ billion** potential users worldwide
 - **200+ tests** ensuring accuracy
 - **99%+ accuracy** in date conversions

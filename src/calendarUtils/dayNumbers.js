@@ -36,6 +36,14 @@ export function gregorianToDay(year, month, day) {
   return new Date(0).setUTCFullYear(year, month, day) / MS_PER_DAY;
 }
 
+/** Day number of 1 January, also for a year that `Date` does not hold completely. */
+export function gregorianYearStart(year) {
+  const before = year - 1;
+  const leapDays =
+    Math.floor(before / 4) - Math.floor(before / 100) + Math.floor(before / 400);
+  return 365 * (year - 1970) + leapDays - 477; // leap days before 1970
+}
+
 /** Gregorian `{ year, month, day }` of a day number, with a 0-based month. */
 export function dayToGregorian(dayNumber) {
   const date = new Date(checkRange(dayNumber) * MS_PER_DAY);

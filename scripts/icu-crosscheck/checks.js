@@ -23,6 +23,8 @@ const CALENDARS = [
   { id: 'hebrew', name: 'hebrew', className: 'HebrewCalendarSystem', from: 1899, to: 2101, leap: 383 },
   { id: 'ethiopic', name: 'ethiopic', className: 'EthiopianCalendarSystem', from: 1899, to: 2101, leap: 366 },
   { id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383 },
+  // The calendar dates from 1957. The rules are the same before.
+  { id: 'indian', name: 'indian', className: 'IndianCalendarSystem', from: 1700, to: 2400, leap: 366 },
   { id: 'dangi', name: 'dangi', className: 'DangiCalendarSystem', from: 1899, to: 2101, leap: 383 },
 ];
 

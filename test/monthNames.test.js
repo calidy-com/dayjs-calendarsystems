@@ -7,6 +7,7 @@ import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSys
 import GregoryCalendarSystem from "../src/calendarSystems/GregoryCalendarSystem";
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
+import IndianCalendarSystem from "../src/calendarSystems/IndianCalendarSystem";
 import MarsCalendarSystem from "../src/calendarSystems/MarsCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 
@@ -17,6 +18,7 @@ const CLASSES = {
   gregory: GregoryCalendarSystem,
   hebrew: HebrewCalendarSystem,
   hijri: HijriCalendarSystem,
+  indian: IndianCalendarSystem,
   mars: MarsCalendarSystem,
   persian: PersianCalendarSystem,
 };

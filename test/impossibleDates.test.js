@@ -12,6 +12,7 @@ import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem"
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
 import AmazighCalendarSystem from "../src/calendarSystems/AmazighCalendarSystem";
+import IndianCalendarSystem from "../src/calendarSystems/IndianCalendarSystem";
 import MarsCalendarSystem from "../src/calendarSystems/MarsCalendarSystem";
 import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
 import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
@@ -24,6 +25,7 @@ const SYSTEMS = {
   hebrew: new HebrewCalendarSystem(),
   ethiopian: new EthiopianCalendarSystem(),
   amazigh: new AmazighCalendarSystem(),
+  indian: new IndianCalendarSystem(),
   mars: new MarsCalendarSystem(),
   chinese: new ChineseCalendarSystem(),
   dangi: new DangiCalendarSystem(),
