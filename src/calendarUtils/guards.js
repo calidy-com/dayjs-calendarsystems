@@ -28,6 +28,20 @@ export function checkDate(year, month, day) {
   checkInteger("day", day);
 }
 
+/**
+ * `[year, month, day]` as numbers. Text from a form or an URL is accepted if it
+ * is a whole number in ASCII digits, such as "1403"; the rest must be numbers.
+ */
+export function parseDate(year, month, day) {
+  const fields = [year, month, day].map((value) =>
+    typeof value === "string" && /^[+-]?[0-9]+$/.test(value)
+      ? Number(value)
+      : value,
+  );
+  checkDate(...fields);
+  return fields;
+}
+
 /** Throws a RangeError unless the 0-based month exists in a year of `months`. */
 export function checkMonth(year, month, months) {
   checkDate(year, month, 1);

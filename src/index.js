@@ -7,7 +7,7 @@
  * This plugin allows Day.js to work with different calendar systems.
  */
 import GregoryCalendarSystem from "./calendarSystems/GregoryCalendarSystem";
-import { checkDate } from "./calendarUtils/guards";
+import { parseDate } from "./calendarUtils/guards";
 
 // The built-in calendar systems
 const calendarSystems = {};
@@ -544,7 +544,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     second = 0,
     millisecond = 0
   ) => {
-    checkDate(year, month, day);
+    // Text must become numbers first: "1403" + 1 is "14031".
+    [year, month, day] = parseDate(year, month, day);
     if (!calendarSystems[name]) {
       throw new Error(`Calendar system '${name}' is not registered.`);
     }
