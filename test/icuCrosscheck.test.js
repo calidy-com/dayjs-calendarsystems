@@ -69,4 +69,10 @@ describe.each(checks.CALENDARS)("$id equals ICU, $from–$to", (calendar) => {
   test("the same in other time zones, with dayjs.tz()", () => {
     expect(mismatches(checks.checkZones(dayjs, calendar))).toEqual({});
   });
+
+  test("dayjs.tz() to the millisecond, before and after 1970", () => {
+    const rows = checks.checkZonedArithmetic(dayjs, calendar, { every: 101 });
+    expect(Object.keys(rows).length).toBeGreaterThan(50);
+    expect(mismatches(rows)).toEqual({});
+  });
 });

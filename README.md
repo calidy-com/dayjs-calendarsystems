@@ -224,7 +224,7 @@ Chinese and Korean calendars, which read their months from it.
 
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
-npm run build && npm run crosscheck   # built package, in five time zones, with counts
+npm run build && npm run crosscheck   # built package, in six time zones, with counts
 ```
 
 ---

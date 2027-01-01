@@ -3,7 +3,6 @@
  */
 
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
-import * as CalendarUtils from "../src/calendarUtils/fourmilabCalendar";
 
 describe("EthiopianCalendarSystem", () => {
   let ethiopianCalendar;

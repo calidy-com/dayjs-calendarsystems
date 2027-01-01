@@ -1,5 +1,4 @@
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
-import * as CalendarUtils from "../src/calendarUtils/fourmilabCalendar";
 
 describe("HijriCalendarSystem", () => {
   let hijriCalendar;

@@ -71,13 +71,6 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     // Convert Amazigh year to Gregorian year
     const gregorianYear = calendarYear - 950; // Amazigh calendar starts in 950 BC in the Gregorian calendar
 
-    // Initial conversion without adjusting for Yennayer
-    let gregorianDate = {
-      year: gregorianYear,
-      month: calendarMonth,
-      day: calendarDay,
-    };
-
     // Calculate the Julian Day Number (JDN) for Yennayer, 14 January
     const julianDayYennayer = CalendarUtils.gregorian_to_jd(gregorianYear, 1, 14);
 
