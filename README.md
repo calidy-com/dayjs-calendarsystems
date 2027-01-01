@@ -96,7 +96,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Ethiopian** 🇪🇹 | Ethiopia, Eritrea (~120M) | ✅ Production | `EthiopianCalendarSystem` |
 | **Chinese** 🇨🇳 | East Asia (~1.5B) | ✅ Production | `ChineseCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
-| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ✅ Production | `MarsCalendarSystem` |
+| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ⚠️ Experimental — known inaccuracies | `MarsCalendarSystem` |
 | **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
 
 **Total reach: 3.5+ billion potential users worldwide!**
@@ -277,11 +277,11 @@ console.log(hijriDate.format('YYYY-MM-DD')); // e.g., "1446-03-15"
 - 📍 Year 1 = 622 CE (Hijra of Prophet Muhammad)
 - 🎉 Used for Ramadan, Eid, Hajj dates
 
-**Range:** the Umm al-Qura calendar is published by Saudi Arabia, not computed.
-The library has the published month lengths for **AH 1300–1600** (November 1882 to
-November 2174). Outside that range there is no official calendar; the library
-continues with the civil (tabular) Islamic calendar, as ICU does. Those dates are
-consistent but can differ by a day or two from what an authority would announce.
+**Range:** the month lengths for **AH 1300–1600** (November 1882 to November 2174) are the
+table in ICU, the library behind `Intl`. They were not compared with the calendar that
+Saudi Arabia publishes, and for future years that calendar can still change. Outside that
+range the library continues with the civil (tabular) Islamic calendar, as ICU does. Those
+dates can differ by a day or two from what an authority would announce.
 
 **Common Use Cases:**
 - Islamic prayer time apps
@@ -416,7 +416,11 @@ console.log(amazighDate.format('YYYY-MM-DD')); // e.g., "2974-03-15"
 
 ### 7. Mars Calendar (Darian)
 
-The Darian calendar is designed for Mars timekeeping, perfect for space missions and future Mars colonization!
+> ⚠️ **Experimental — known inaccuracies.** Mars dates convert back to Earth dates 1 or 2 days
+> early, and `startOf('month')` does not return day 1. Do not use it where dates must be right.
+> See [issue #25](https://github.com/calidy-com/dayjs-calendarsystems/issues/25).
+
+The Darian calendar is designed for Mars timekeeping.
 
 ```javascript
 import MarsCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/MarsCalendarSystem';
@@ -506,6 +510,10 @@ console.log(persianDate.format('YYYY-MM-DD')); // "1403-01-01"
 
 // Hour, minute, second and millisecond are optional
 dayjs.fromCalendarSystem('persian', 1403, 1, 1, 14, 30);
+
+// Year, month and day can be text, for example from a form, if they are whole numbers
+// in ASCII digits. Anything else that is not a whole number throws a RangeError.
+dayjs.fromCalendarSystem('persian', '1403', '01', '01');
 ```
 
 ### Set Default Calendar System
