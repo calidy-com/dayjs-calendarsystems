@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the run of the one before.
+concurrency:
+  group: icu-crosscheck-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   icu-crosscheck:
     name: ICU cross-check (Node ${{ matrix.node-version }}, ${{ matrix.tz }})
@@ -44,7 +49,8 @@ jobs:
         run: npm run test:types
 
   # Every hour near every clock change, in the zone of the process and in the zone
-  # of the object. `npm test` runs a sample of it.
+  # of the object. That takes up to two hours for a zone, so a pull request checks
+  # 1 of 11, and a push to main checks all. `npm test` runs a smaller sample.
   clock-changes:
     name: Clock changes (Day.js ${{ matrix.dayjs }}, process in ${{ matrix.tz }})
     runs-on: ubuntu-latest
@@ -78,5 +84,5 @@ jobs:
         run: npm run test:matrix
         env:
           CI: true
-          MATRIX_EVERY: '1'
+          MATRIX_EVERY: ${{ github.event_name == 'push' && '1' || '11' }}
           MATRIX_ZONE: ${{ matrix.tz }}
