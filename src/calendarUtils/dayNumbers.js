@@ -14,6 +14,20 @@ const MS_PER_DAY = 86400000;
 /** Julian Day of 1970-01-01T00:00. */
 const UNIX_EPOCH_JD = 2440587.5;
 
+/** `Date` reaches this many days before and after 1970. */
+const MAX_DAY = 1e8;
+
+/**
+ * Throws for a day that no `Date` can hold. It also bounds the searches below,
+ * which would run for a very long time. NaN passes and gives NaN fields.
+ */
+const checkRange = (dayNumber) => {
+  if (Math.abs(dayNumber) > MAX_DAY) {
+    throw new RangeError("Date outside the range of JavaScript dates");
+  }
+  return dayNumber;
+};
+
 /** Day number of a Gregorian date. The month is 0-based; days may overflow. */
 export function gregorianToDay(year, month, day) {
   // Not Date.UTC(): it reads the years 0–99 as 1900–1999.
@@ -22,7 +36,7 @@ export function gregorianToDay(year, month, day) {
 
 /** Gregorian `{ year, month, day }` of a day number, with a 0-based month. */
 export function dayToGregorian(dayNumber) {
-  const date = new Date(dayNumber * MS_PER_DAY);
+  const date = new Date(checkRange(dayNumber) * MS_PER_DAY);
   return {
     year: date.getUTCFullYear(),
     month: date.getUTCMonth(),
@@ -65,6 +79,7 @@ export function nativeToDay(rules, year, month, day) {
 
 /** Native `{ year, month, day }` of a day number, with a 0-based month. */
 export function dayToNative(rules, dayNumber) {
+  checkRange(dayNumber);
   let year = Math.floor((dayNumber - rules.yearStart(1)) / rules.meanYear) + 1;
   while (rules.yearStart(year) > dayNumber) year -= 1;
   while (rules.yearStart(year + 1) <= dayNumber) year += 1;
