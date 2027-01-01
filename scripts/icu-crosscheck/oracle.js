@@ -80,12 +80,15 @@ function icuMonths(id, fromGregorianYear, toGregorianYear) {
   }
   const lastYear = starts[starts.length - 1].year;
   const result = [];
+  let serial = 0;
   years.forEach((months, year) => {
+    serial += months.length;
     if (months[0].number !== 1 || year === lastYear) return; // cut off by the range
     if (isKnownError(id, year)) return;
     const yearLength = months.reduce((sum, m) => sum + m.length, 0);
     months.forEach((m, i) => {
       result.push({
+        serial: serial - months.length + i, // counts the months of skipped years too
         year,
         // Position in the year, so that a leap month (ICU "2", "2bis") counts.
         month: id === 'hebrew' ? hebrewIndex(i + 1, months.length) : i,
