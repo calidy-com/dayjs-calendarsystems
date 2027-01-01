@@ -10,8 +10,44 @@
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
-import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
+import {
+  dayToGregorian,
+  dayToJulian,
+  dayToNative,
+  gregorianToDay,
+  nativeToDay,
+} from "../calendarUtils/dayNumbers";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
+
+// Day number of 1 Farvardin 1 AP (0622-03-21 Gregorian).
+const EPOCH = -492268;
+
+// The new year falls on the spring equinox. The 33-year rule below gives its day
+// exactly from AP 1 to 1502; in these later years the equinox is a day earlier
+// than the rule (same corrections as ICU, up to AP 3000).
+const EARLIER_YEARS = [
+  1503, 1602, 1635, 1668, 1701, 1734, 1767, 1800, 1833, 1866, 1899, 1932, 1965,
+  1998, 2031, 2060, 2064, 2097, 2130, 2159, 2163, 2192, 2196, 2225, 2229, 2258,
+  2262, 2291, 2295, 2324, 2328, 2357, 2361, 2390, 2394, 2423, 2427, 2456, 2460,
+  2489, 2493, 2522, 2526, 2555, 2559, 2588, 2592, 2621, 2625, 2654, 2658, 2687,
+  2691, 2720, 2724, 2749, 2753, 2757, 2782, 2786, 2790, 2819, 2823, 2848, 2852,
+  2856, 2881, 2885, 2889, 2914, 2918, 2922, 2947, 2951, 2955, 2980, 2984, 2988,
+];
+
+const PERSIAN = {
+  months: 12,
+  meanYear: 365.2422,
+  yearStart: (year) =>
+    EPOCH +
+    365 * (year - 1) +
+    Math.floor((8 * year + 21) / 33) -
+    (EARLIER_YEARS.includes(year) ? 1 : 0),
+  monthLength(year, month) {
+    if (month < 6) return 31;
+    if (month < 11) return 30;
+    return PERSIAN.yearStart(year + 1) - PERSIAN.yearStart(year) - 336;
+  },
+};
 
 export default class PersianCalendarSystem extends CalendarSystemBase {
   constructor(locale = "en") {
@@ -28,11 +64,8 @@ export default class PersianCalendarSystem extends CalendarSystemBase {
     // months: 'ژانویه_فوریه_مارس_آوریل_مه_ژوئن_ژوئیه_اوت_سپتامبر_اکتبر_نوامبر_دسامبر'.split('_'),
   }
 
-  // Expects a zero-based month index
-  // The Julian Day starts at noon, not at midnight.
-  // So, when you convert a Gregorian date to a Julian Day number,
-  // the result is the Julian Day number for the noon of that day.
-  // If the time of the date is noon or later, the Julian Day number will be for the next day.
+  // Expects a 0-based month. Returns the Julian Day of the given wall-clock time;
+  // a civil day starts at midnight, so the result ends in .5 at 00:00.
   convertToJulian(
     calendarYear,
     calendarMonth,
@@ -41,72 +74,42 @@ export default class PersianCalendarSystem extends CalendarSystemBase {
     minute = 0,
     second = 0
   ) {
-    // calendarMonth = calendarMonth+1 because the *_to_jd function month is 1-based
-    return (
-      CalendarUtils.persiana_to_jd(calendarYear, calendarMonth + 1, calendarDay) +
-      // We adjust the time to midnight. (noon -> midnight , diff 0.5)
-      0.5 +
-      Math.floor(second + 60 * (minute + 60 * hour) + 0.5) / 86400.0
-    );
-  }
-
-  convertFromGregorian(date) {
-    date = this.validateDate(date);
-
-    const julianDay =
-      CalendarUtils.gregorian_to_jd(
-        date.getFullYear(),
-        date.getMonth() + 1,
-        date.getDate()
-      ) +
-      Math.floor(
-        date.getSeconds() +
-          60 * (date.getMinutes() + 60 * date.getHours()) +
-          0.5
-      ) /
-        86400.0 -
-      0.5;
-    const convertedDateArray = CalendarUtils.jd_to_persiana(julianDay);
-    return {
-      year: convertedDateArray[0],
-      month: convertedDateArray[1] - 1, // -1 because the month is 0-based
-      day: convertedDateArray[2],
-    };
-  }
-
-  // Returns a zero-based month index
-  // Expects a zero-based month index
-  convertToGregorian(
-    calendarYear,
-    calendarMonth,
-    calendarDay,
-    hour = 0,
-    minute = 0,
-    second = 0,
-    millisecond = 0
-  ) {
-    const julianDay = this.convertToJulian(
-      calendarYear,
-      calendarMonth,
-      calendarDay,
+    return dayToJulian(
+      nativeToDay(PERSIAN, calendarYear, calendarMonth, calendarDay),
       hour,
       minute,
-      second,
-      millisecond
+      second
     );
-    const gregorianDateArray = CalendarUtils.jd_to_gregorian(julianDay);
-    return {
-      year: gregorianDateArray[0],
-      month: gregorianDateArray[1] - 1, // -1 because the Gregorian month is 0-based
-      day: gregorianDateArray[2],
-    };
   }
 
-  isLeapYear(year=null) {
-    if(year === null) {
+  /**
+   * @param {Date} date - read in local time; the time of day does not matter
+   * @returns {{year: number, month: number, day: number}} 0-based month
+   */
+  convertFromGregorian(date) {
+    date = this.validateDate(date);
+    return dayToNative(
+      PERSIAN,
+      gregorianToDay(date.getFullYear(), date.getMonth(), date.getDate())
+    );
+  }
+
+  /**
+   * Expects and returns a 0-based month. Months and days may overflow: day 0 is
+   * the last day of the previous month.
+   */
+  convertToGregorian(calendarYear, calendarMonth, calendarDay) {
+    return dayToGregorian(
+      nativeToDay(PERSIAN, calendarYear, calendarMonth, calendarDay)
+    );
+  }
+
+  /** A leap year has 366 days. */
+  isLeapYear(year = null) {
+    if (year === null) {
       year = this.$y;
     }
-    return CalendarUtils.leap_persiana(year);
+    return PERSIAN.monthLength(year, 11) === 30;
   }
 
   /**
@@ -117,16 +120,7 @@ export default class PersianCalendarSystem extends CalendarSystemBase {
    * @returns {number} Number of days in the month
    */
   daysInMonth(year, month) {
-    // First 6 months (Farvardin-Shahrivar): 31 days
-    if (month < 6) {
-      return 31;
-    }
-    // Last month (Esfand): 29 days (30 in leap years)
-    if (month === 11) {
-      return this.isLeapYear(year) ? 30 : 29;
-    }
-    // Months 6-10 (Mehr-Bahman): 30 days
-    return 30;
+    return PERSIAN.monthLength(year, month);
   }
 
   monthNames(

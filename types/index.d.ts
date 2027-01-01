@@ -23,7 +23,8 @@ declare module 'dayjs' {
     registerCalendarSystem(name: CalendarSystem, calendarSystem: CalendarSystemBase): void;
     getRegisteredCalendarSystem(name: string): CalendarSystemBase;
     toCalendarSystem(calendar: CalendarSystem): DayjsConstructor;
-    fromCalendarSystem(name: CalendarSystem, year: number, month: number, day: number): Dayjs;
+    /** `month` is 1-based: `fromCalendarSystem('persian', 1403, 1, 1)` is 1 Farvardin 1403. */
+    fromCalendarSystem(name: CalendarSystem, year: number, month: number, day: number, hour?: number, minute?: number, second?: number, millisecond?: number): Dayjs;
     locale(preset?: string | ILocale, object?: Partial<ILocale>, isLocal?: boolean): string
     setDefault(timezone?: string): void
   }

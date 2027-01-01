@@ -153,12 +153,11 @@ describe("daysInMonth method with different calendar systems", () => {
 
     const dateInDhulHijjah = dayjs("2022-07-20").toCalendarSystem("islamic");
     const daysInDhulHijjah = dateInDhulHijjah.daysInMonth();
-    expect(daysInDhulHijjah).toBe(29); // non leap year
+    expect(daysInDhulHijjah).toBe(30); // 1443: 1444 starts on 2022-07-30
 
-    const dateInDhulHijjahLeap =
+    const dateInDhulHijjah1442 =
       dayjs("2021-08-01").toCalendarSystem("islamic");
-    const daysInDhulHijjahLeap = dateInDhulHijjahLeap.daysInMonth();
-    expect(daysInDhulHijjahLeap).toBe(30); // leap year
+    expect(dateInDhulHijjah1442.daysInMonth()).toBe(29); // 1443 starts on 2021-08-09
   });
 
   test("should return the correct number of days in a month for Hebrew calendar", () => {

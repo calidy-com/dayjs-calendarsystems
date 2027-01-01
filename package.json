@@ -10,7 +10,9 @@
   "types": "index.d.ts",
   "scripts": {
     "test": "jest",
-    "lint": "./node_modules/.bin/eslint src/* test/*",
+    "test:icu": "jest --coverage=false icuCrosscheck",
+    "crosscheck": "node scripts/icu-crosscheck",
+    "lint": "eslint src test",
     "prettier": "prettier --write \"docs/**/*.md\"",
     "babel": "cross-env BABEL_ENV=build babel src --out-dir esm --copy-files && node esm",
     "build": "rm -Rf calendarSystems calendarUtils ./*.min.js index.d.ts && node builder && yarn size",

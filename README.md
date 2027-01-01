@@ -96,7 +96,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Ethiopian** 🇪🇹 | Ethiopia, Eritrea (~120M) | ✅ Production | `EthiopianCalendarSystem` |
 | **Chinese** 🇨🇳 | East Asia (~1.5B) | ✅ Production | `ChineseCalendarSystem` |
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
-| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ✅ Production | `MarsCalendarSystem` |
+| **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ⚠️ Experimental — known inaccuracies | `MarsCalendarSystem` |
 | **Indian** 🇮🇳 | India | 🚧 Coming Soon | — |
 
 **Total reach: 3.5+ billion potential users worldwide!**
@@ -163,7 +163,7 @@ dayjs.registerCalendarSystem('persian', new PersianCalendarSystem());
 // Find when Nowruz 1404 will be
 const nowruz1404 = dayjs.fromCalendarSystem('persian', 1404, 1, 1);
 console.log(`Nowruz 1404: ${nowruz1404.format('MMMM D, YYYY')}`);
-// Output: "March 20, 2025"
+// Output: "March 21, 2025"
 ```
 
 ### Example 2: Ramadan Start Date
@@ -209,6 +209,20 @@ calendars.forEach(({ name, system }) => {
   const date = today.toCalendarSystem(system);
   console.log(`${name}: ${date.format('YYYY-MM-DD')}`);
 });
+```
+
+---
+
+### Accuracy
+
+The Hijri (Umm al-Qura), Persian, Hebrew and Ethiopian calendars are checked against
+[ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
+day from 1900 to 2100, and for Hijri every day of AH 1300–1600. Conversions do not
+need `Intl`, so they give the same dates in runtimes without full ICU data.
+
+```bash
+npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
+npm run build && npm run crosscheck   # built package, in five time zones, with counts
 ```
 
 ---
@@ -262,6 +276,12 @@ console.log(hijriDate.format('YYYY-MM-DD')); // e.g., "1446-03-15"
 - 🕌 Based on Umm al-Qura calculations (official Saudi system)
 - 📍 Year 1 = 622 CE (Hijra of Prophet Muhammad)
 - 🎉 Used for Ramadan, Eid, Hajj dates
+
+**Range:** the month lengths for **AH 1300–1600** (November 1882 to November 2174) are the
+table in ICU, the library behind `Intl`. They were not compared with the calendar that
+Saudi Arabia publishes, and for future years that calendar can still change. Outside that
+range the library continues with the civil (tabular) Islamic calendar, as ICU does. Those
+dates can differ by a day or two from what an authority would announce.
 
 **Common Use Cases:**
 - Islamic prayer time apps
@@ -396,7 +416,11 @@ console.log(amazighDate.format('YYYY-MM-DD')); // e.g., "2974-03-15"
 
 ### 7. Mars Calendar (Darian)
 
-The Darian calendar is designed for Mars timekeeping, perfect for space missions and future Mars colonization!
+> ⚠️ **Experimental — known inaccuracies.** Mars dates convert back to Earth dates 1 or 2 days
+> early, and `startOf('month')` does not return day 1. Do not use it where dates must be right.
+> See [issue #25](https://github.com/calidy-com/dayjs-calendarsystems/issues/25).
+
+The Darian calendar is designed for Mars timekeeping.
 
 ```javascript
 import MarsCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/MarsCalendarSystem';
@@ -473,15 +497,23 @@ console.log(persianDate.day());      // Day of week
 ### Create FROM a Calendar System
 
 ```javascript
-// Create a Day.js instance from a specific calendar system
+// Create a Day.js instance from a date in a calendar system.
+// The month is 1-based here (1 = Farvardin), unlike `.month()`, which is 0-based.
 const persianNewYear = dayjs.fromCalendarSystem('persian', 1403, 1, 1);
 
-// The result is a standard Day.js instance in that calendar system
-console.log(persianNewYear.format('YYYY-MM-DD')); // In Persian: "1403-01-01"
+// The result is a standard (Gregorian) Day.js instance
+console.log(persianNewYear.format('YYYY-MM-DD')); // "2024-03-20"
 
-// Convert to Gregorian to see the equivalent date
-const gregorian = persianNewYear.toCalendarSystem('gregory');
-console.log(gregorian.format('YYYY-MM-DD')); // "2024-03-20"
+// Convert it to work in the calendar
+const persianDate = persianNewYear.toCalendarSystem('persian');
+console.log(persianDate.format('YYYY-MM-DD')); // "1403-01-01"
+
+// Hour, minute, second and millisecond are optional
+dayjs.fromCalendarSystem('persian', 1403, 1, 1, 14, 30);
+
+// Year, month and day can be text, for example from a form, if they are whole numbers
+// in ASCII digits. Anything else that is not a whole number throws a RangeError.
+dayjs.fromCalendarSystem('persian', '1403', '01', '01');
 ```
 
 ### Set Default Calendar System
