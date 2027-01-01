@@ -222,7 +222,8 @@ need `Intl`, so they give the same dates in runtimes without full ICU data.
 
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
-npm run build && npm run crosscheck   # built package, in six time zones, with counts
+npm run build && npm run crosscheck   # built package, in eight time zones, with counts
+npm run test:matrix                   # a sample of the hours near clock changes, in 36 pairs of time zones
 ```
 
 ---
@@ -527,7 +528,7 @@ for example by all users of a server. Keep the calendar with the user instead:
 
 ```javascript
 const forUser = (user, date) =>
-  dayjs(date).tz(user.timeZone).toCalendarSystem(user.calendar).locale(user.locale);
+  dayjs(date).toCalendarSystem(user.calendar).tz(user.timeZone).locale(user.locale);
 ```
 
 ### Time Zones
@@ -540,6 +541,19 @@ const date = dayjs.utc('2024-03-20T20:45').toCalendarSystem('persian');
 date.format('YYYY-MM-DD HH:mm');                     // "1403-01-01 20:45"
 date.tz('Asia/Tehran').format('YYYY-MM-DD HH:mm');   // "1403-01-02 00:15"
 ```
+
+The time zone of the server does not change the result. Choose the calendar before the
+time zone, as here. The other order, `dayjs(date).tz(zone).toCalendarSystem(name)`, gives
+the same result, except during one hour a year on servers whose clock changes: when that
+clock goes forward, Day.js can make the same object from two instants an hour apart.
+
+When clocks change in the zone of the instance:
+
+- Of a time that the clock shows twice, the first is taken, as in `Date`. `startOf` and
+  `endOf` of an hour or less, and `set` of a minute or less, stay in the same one.
+- A time that the clock skips moves forward. The end of a day moves back, to stay on the day.
+- Old offsets have seconds (Tehran was at +03:25:44 until 1935). Times and instants are
+  exact; only `format('Z')` is rounded to the minute.
 
 ### Impossible Dates
 

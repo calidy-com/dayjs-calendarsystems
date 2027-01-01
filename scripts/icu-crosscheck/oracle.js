@@ -103,29 +103,59 @@ function icuMonths(id, fromGregorianYear, toGregorianYear) {
   return result;
 }
 
-const zoneFormatters = {};
-const offsets = new Map();
+const HISTORY = [Date.UTC(1850, 0, 1), Date.UTC(2045, 0, 1)];
+const histories = {};
+
+/**
+ * Every clock change of a zone, to the second: `[{ at, offset }]`, where `offset`
+ * is the number of milliseconds ahead of UTC from `at` on.
+ */
+const clockChanges = (timeZone) => {
+  if (histories[timeZone]) return histories[timeZone];
+  const formatter = new Intl.DateTimeFormat('en-u-ca-gregory', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric',
+  });
+  const read = (instant) => {
+    const parts = {};
+    formatter.formatToParts(instant).forEach(({ type, value }) => { parts[type] = Number(value); });
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - instant;
+  };
+  const [first, last] = HISTORY;
+  const changes = [{ at: -Infinity, offset: read(first) }];
+  for (let day = first; day < last; day += MS_PER_DAY) {
+    if (read(day + MS_PER_DAY) !== changes[changes.length - 1].offset) {
+      const { offset } = changes[changes.length - 1];
+      let [low, high] = [day / 1000, (day + MS_PER_DAY) / 1000];
+      while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (read(middle * 1000) === offset) low = middle; else high = middle;
+      }
+      changes.push({ at: high * 1000, offset: read(high * 1000) });
+      if (read(day + MS_PER_DAY) !== read(high * 1000)) {
+        throw new Error(`${timeZone} changes twice on ${new Date(day).toISOString()}`);
+      }
+    }
+  }
+  histories[timeZone] = changes;
+  return changes;
+};
+
+/** Position in `clockChanges()` of the last change until an instant. */
+const changeBefore = (timeZone, instant) => {
+  if (!(instant < HISTORY[1])) throw new Error(`no clock changes known at ${instant}`);
+  const changes = clockChanges(timeZone);
+  let [low, high] = [0, changes.length];
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (changes[middle].at <= instant) low = middle; else high = middle;
+  }
+  return low;
+};
 
 /** Milliseconds that a zone is ahead of UTC at an instant. */
-const offsetAt = (timeZone, instant) => {
-  // Offsets only change on a whole quarter of an hour since 1970, in all zones used here.
-  const quarter = Math.floor(instant / 900000);
-  const key = `${timeZone}${quarter}`;
-  if (!offsets.has(key)) {
-    zoneFormatters[timeZone] = zoneFormatters[timeZone] || new Intl.DateTimeFormat('en-u-ca-gregory', {
-      timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
-      hour: 'numeric', minute: 'numeric', second: 'numeric',
-    });
-    const parts = {};
-    zoneFormatters[timeZone].formatToParts(quarter * 900000).forEach(({ type, value }) => {
-      parts[type] = Number(value);
-    });
-    const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
-    if (offsets.size > 1e6) offsets.clear();
-    offsets.set(key, wall - quarter * 900000);
-  }
-  return offsets.get(key);
-};
+const offsetAt = (timeZone, instant) =>
+  clockChanges(timeZone)[changeBefore(timeZone, instant)].offset;
 
 /**
  * The instants at which a clock in the zone shows a time (`Date.UTC()` of its
@@ -139,6 +169,21 @@ const instantsOf = (timeZone, wall) => {
     .sort((a, b) => a - b);
 };
 
+/**
+ * The one instant that the library must take for a time in a zone. Of two, it is
+ * the first, as in `Date`, or the one with the offset `preferred`. A time that the
+ * clock skips moves forward by what was skipped; an end moves back to the last
+ * millisecond before the change.
+ */
+const resolve = (timeZone, wall, { isEnd = false, preferred } = {}) => {
+  const found = instantsOf(timeZone, wall);
+  if (found.length) return found.includes(wall - preferred) ? wall - preferred : found[0];
+  const changes = clockChanges(timeZone);
+  const index = changes.findIndex(({ at, offset }, i) =>
+    i > 0 && wall >= at + changes[i - 1].offset && wall < at + offset);
+  return isEnd ? changes[index].at - 1 : wall - changes[index - 1].offset;
+};
+
 module.exports = {
-  MS_PER_DAY, dayNumber, civil, hasCalendar, icuMonths, offsetAt, instantsOf,
+  MS_PER_DAY, dayNumber, civil, hasCalendar, icuMonths, clockChanges, offsetAt, instantsOf, resolve,
 };

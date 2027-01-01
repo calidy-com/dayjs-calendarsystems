@@ -5,7 +5,7 @@
  * the command line (`npm run crosscheck`, runs on the built package).
  */
 const {
-  MS_PER_DAY, civil, icuMonths, instantsOf,
+  MS_PER_DAY, civil, icuMonths, clockChanges, offsetAt, instantsOf, resolve,
 } = require('./oracle');
 
 /**
@@ -21,7 +21,10 @@ const CALENDARS = [
   { id: 'ethiopic', name: 'ethiopic', className: 'EthiopianCalendarSystem', from: 1899, to: 2101, leap: 366 },
 ];
 
-const TIME_ZONES = ['UTC', 'Asia/Tehran', 'Asia/Riyadh', 'Pacific/Auckland', 'Europe/Paris', 'Europe/London'];
+const TIME_ZONES = [
+  'UTC', 'Asia/Tehran', 'Asia/Riyadh', 'Pacific/Auckland', 'Europe/Paris', 'Europe/London',
+  'America/Sao_Paulo', 'Australia/Lord_Howe',
+];
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (c) => `${c.year}-${c.month + 1}-${c.day}`;
@@ -189,6 +192,141 @@ function checkZones(dayjs, calendar, months = icuMonths(calendar.id, 2006, 2037)
   return tally.rows;
 }
 
+const calendars = {};
+
+/** The months of a calendar by day, by name and by position, as ICU sees them. */
+const calendarOf = (calendar, from, to) => {
+  const key = [calendar.id, from, to].join();
+  calendars[key] = calendars[key] || readCalendar(calendar, from, to);
+  return calendars[key];
+};
+
+const readCalendar = (calendar, from, to) => {
+  const months = icuMonths(calendar.id, from, to);
+  const byDay = new Map();
+  months.forEach((m) => {
+    for (let day = 0; day < m.length; day += 1) byDay.set(m.start + day, m);
+  });
+  const byMonth = new Map(months.map((m) => [`${m.year}/${m.month}`, m]));
+  const bySerial = new Map(months.map((m) => [m.serial, m]));
+  // Never gives nothing: a case without an expected value is an error, not a skip.
+  const find = (map, key) => {
+    const found = map.get(key);
+    if (!found) throw new Error(`ICU ${calendar.id}: nothing known about ${key}`);
+    return found;
+  };
+  return {
+    months,
+    byMonth,
+    monthOfDay: (n) => find(byDay, n),
+    monthAfter: (m, step) => find(bySerial, m.serial + step),
+  };
+};
+
+const TIME_UNITS = { hour: 3600000, minute: 60000, second: 1000, millisecond: 1 };
+
+/** What a clock and a calendar in the zone show at an instant, according to ICU. */
+const shownAt = (known, zone, instant) => {
+  const offset = offsetAt(zone, instant);
+  const wall = instant + offset;
+  const n = Math.floor(wall / MS_PER_DAY);
+  const m = known.monthOfDay(n);
+  const minutes = Math.abs(Math.round(offset / 60000));
+  const sign = Math.round(offset / 60000) < 0 ? '-' : '+';
+  return `${String(m.year).padStart(4, '0')}-${pad(m.month + 1)}-${pad(n - m.start + 1)} `
+    + `${new Date(wall).toISOString().slice(11, -1)} ${sign}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+};
+
+/**
+ * Operations on a date in a named zone, as `[name, expected instant, actual]`. The
+ * expected instants come from ICU alone. Every operation has one: nothing is left
+ * out because a clock skips a time or shows it twice.
+ */
+function zonedOperations(known, zone, instant, { brief = false } = {}) {
+  const offset = offsetAt(zone, instant);
+  const wall = instant + offset;
+  const n = Math.floor(wall / MS_PER_DAY);
+  const time = wall - n * MS_PER_DAY;
+  const m = known.monthOfDay(n);
+  const dayOfMonth = n - m.start + 1;
+  const at = (day, timeOfDay = time, options = undefined) =>
+    resolve(zone, day * MS_PER_DAY + timeOfDay, options);
+  const inMonth = (target) => at(target.start + Math.min(dayOfMonth, target.length) - 1);
+  const operations = [];
+  const expect = (name, expected, actual) => operations.push([name, expected, actual]);
+
+  Object.entries({
+    day: [n, n],
+    month: [m.start, m.start + m.length - 1],
+    year: [m.yearStart, m.yearStart + m.yearLength - 1],
+  }).forEach(([unit, [first, last]]) => {
+    expect(`startOf('${unit}')`, at(first, 0), (d) => d.startOf(unit));
+    expect(`endOf('${unit}')`, at(last, MS_PER_DAY - 1, { isEnd: true }), (d) => d.endOf(unit));
+  });
+  Object.entries(TIME_UNITS).forEach(([unit, length]) => {
+    if (brief && unit !== 'hour') return;
+    (brief ? [1] : [37, 1501]).forEach((number) => {
+      expect(`add(${number}, '${unit}')`, instant + number * length, (d) => d.add(number, unit));
+      expect(`subtract(${number}, '${unit}')`, instant - number * length, (d) => d.subtract(number, unit));
+    });
+    if (unit === 'millisecond') return;
+    const start = Math.floor(wall / length) * length;
+    expect(`startOf('${unit}')`, resolve(zone, start, { preferred: offset }), (d) => d.startOf(unit));
+    expect(`endOf('${unit}')`, resolve(zone, start + length - 1, { preferred: offset, isEnd: true }), (d) => d.endOf(unit));
+  });
+  (brief ? [1] : [1, 45]).forEach((days) => {
+    expect(`add(${days}, 'day')`, at(n + days), (d) => d.add(days, 'day'));
+    expect(`subtract(${days}, 'day')`, at(n - days), (d) => d.subtract(days, 'day'));
+  });
+  (brief ? [1, -1] : [1, 14, -1, -25]).forEach((step) => {
+    const op = step > 0 ? 'add' : 'subtract';
+    expect(`${op}(${Math.abs(step)}, 'month')`, inMonth(known.monthAfter(m, step)),
+      (d) => d[op](Math.abs(step), 'month'));
+  });
+  const hour = Math.floor(time / 3600000);
+  const minute = Math.floor(time / 60000) % 60;
+  [0, 1, 2, 13, 23].forEach((number) => {
+    expect(`set('hour', ${number})`, at(n, time + (number - hour) * 3600000), (d) => d.set('hour', number));
+  });
+  [0, 7, 45].forEach((number) => {
+    expect(`set('minute', ${number})`, resolve(zone, wall + (number - minute) * 60000, { preferred: offset }),
+      (d) => d.set('minute', number));
+  });
+  [1, 9, m.length].forEach((number) => {
+    if (number > m.length) return; // the 9th of Pagumen, which has 5 or 6 days
+    expect(`set('date', ${number})`, at(m.start + number - 1), (d) => d.set('date', number));
+  });
+  if (brief) return operations;
+
+  const second = Math.floor(time / 1000) % 60;
+  expect("set('second', 8)", resolve(zone, wall + (8 - second) * 1000, { preferred: offset }), (d) => d.set('second', 8));
+  expect("set('millisecond', 9)", resolve(zone, wall + 9 - (((time % 1000) + 1000) % 1000), { preferred: offset }),
+    (d) => d.set('millisecond', 9));
+  [1, -1].forEach((step) => {
+    // ICU has no answer for a leap month that the other year does not have.
+    const target = known.byMonth.get(`${m.year + step}/${m.month}`);
+    if (!target || target.monthsInYear !== m.monthsInYear) return;
+    const op = step > 0 ? 'add' : 'subtract';
+    expect(`${op}(1, 'year')`, inMonth(target), (d) => d[op](1, 'year'));
+    expect("set('year')", inMonth(target), (d) => d.set('year', target.year));
+  });
+  const other = known.byMonth.get(`${m.year}/${(m.month + 5) % m.monthsInYear}`);
+  expect("set('month')", inMonth(other), (d) => d.set('month', other.month));
+  return operations;
+}
+
+/** Counts the operations whose result is another instant, or is shown differently. */
+function checkOperations(tally, known, zone, instant, date, label, options) {
+  const expectResult = (name, expected, actual) => {
+    tally.check(name, `${new Date(expected).toISOString()} ${shownAt(known, zone, expected)}`, () => {
+      const result = actual(date);
+      return `${result.toISOString()} ${result.format('YYYY-MM-DD HH:mm:ss.SSS Z')}`;
+    }, `${label} ${name}`);
+  };
+  expectResult('format()', instant, (d) => d);
+  zonedOperations(known, zone, instant, options).forEach((operation) => expectResult(...operation));
+}
+
 const ZONES_WITH_HISTORY = [
   'Asia/Tehran', 'Asia/Riyadh', 'America/Sao_Paulo', 'America/New_York', 'Pacific/Auckland', 'Europe/Paris', 'UTC',
 ];
@@ -196,111 +334,121 @@ const MILLISECONDS = [0, 1, 500, 999];
 const TIMES = [[0, 0, 0], [10, 20, 30], [23, 59, 59], [0, 30, 1], [23, 30, 0]];
 
 /**
- * Objects of `dayjs.tz()` to the millisecond, before and after 1970. The instant
- * of every result must be the one at which a clock in the zone shows the
- * expected native date and time.
+ * All operations on dates of every month, to the millisecond, before and after 1970.
  *
  * It checks one of `every` combinations of month, zone, time and millisecond: a
  * prime number, so that all of them take turns.
  */
 function checkZonedArithmetic(dayjs, calendar, { from = 1948, to = 2036, every = 43 } = {}) {
   const tally = new Tally();
-  const months = icuMonths(calendar.id, from - 2, to + 2);
-  const byMonth = new Map(months.map((m) => [`${m.year}/${m.month}`, m]));
-  const bySerial = new Map(months.map((m) => [m.serial, m]));
+  const known = calendarOf(calendar, from - 5, to + 5);
   let combination = 0;
-
-  months.forEach((m) => {
+  known.months.forEach((m) => {
     const { year } = civil(m.start);
     if (year < from || year > to) return;
-    ZONES_WITH_HISTORY.forEach((zone) => TIMES.forEach((time) => MILLISECONDS.forEach((ms) => {
+    ZONES_WITH_HISTORY.forEach((zone) => TIMES.forEach(([h, min, s]) => MILLISECONDS.forEach((ms) => {
       combination += 1;
       if (combination % every) return;
       const dayOfMonth = [1, Math.min(11, m.length), m.length][combination % 3]; // Pagumen has 5 or 6
-      const n = m.start + dayOfMonth - 1;
-      const wallOf = (day, [h, min, s] = time, milli = ms) =>
-        day * MS_PER_DAY + ((h * 60 + min) * 60 + s) * 1000 + milli;
-      const [instant, second] = instantsOf(zone, wallOf(n));
-      if (instant === undefined || second !== undefined) return;
-      // From whole seconds, because dayjs.tz() misreads milliseconds before 1970. Near a
-      // clock change of the process, Day.js can already start from another instant.
-      const text = new Date(wallOf(n)).toISOString();
-      const source = dayjs.tz(text.slice(0, 19), zone).add(ms, 'millisecond');
-      if (source.valueOf() !== instant) return;
-      const date = source.toCalendarSystem(calendar.name);
-      const era = instant < 0 ? 'before 1970' : 'since 1970';
-      const label = `${text.slice(0, -1)} ${zone}`;
-      const expectInstant = (op, expected, actual) =>
-        tally.check(`tz ${era}: ${op}`, new Date(expected).toISOString(), () => actual().toDate().toISOString(), `${label} ${op}`);
-      const nativeDate = (month, day) => `${String(month.year).padStart(4, '0')}-${pad(month.month + 1)}-${pad(day)}`;
-      const clock = text.slice(11, -1);
-      tally.check(`tz ${era}: format()`, `${nativeDate(m, dayOfMonth)} ${clock}`,
-        () => `${date.format('YYYY-MM-DD HH:mm:ss.SSS')}`, label);
-      expectInstant('utc()', instant, () => date.utc());
-      expectInstant('clone()', instant, () => date.clone());
-      expectInstant('locale()', instant, () => date.locale('en'));
-      tally.check(`tz ${era}: diff(…, 'hour')`, 0, () => date.diff(dayjs.utc(instant), 'hour', true), label);
-      // Times that the clock skips or shows twice have no single right answer.
-      const expectWall = (op, day, actual, hms = time, milli = ms) => {
-        const found = instantsOf(zone, wallOf(day, hms, milli));
-        if (found.length === 1) expectInstant(op, found[0], actual);
-      };
-      const last = m.start + m.length - 1;
-      const units = {
-        day: [n, n], month: [m.start, last], year: [m.yearStart, m.yearStart + m.yearLength - 1],
-      };
-      Object.entries(units).forEach(([unit, [first, end]]) => {
-        expectWall(`startOf('${unit}')`, first, () => date.startOf(unit), [0, 0, 0], 0);
-        expectWall(`endOf('${unit}')`, end, () => date.endOf(unit), [23, 59, 59], 999);
-      });
-      [1, 14, -1, -25].forEach((step) => {
-        const target = bySerial.get(m.serial + step);
-        if (!target) return;
-        const op = step > 0 ? 'add' : 'subtract';
-        expectWall(`${op}(n, 'month')`, target.start + Math.min(dayOfMonth, target.length) - 1,
-          () => date[op](Math.abs(step), 'month'));
-      });
-      [1, -1].forEach((step) => {
-        const target = byMonth.get(`${m.year + step}/${m.month}`);
-        if (!target || target.monthsInYear !== m.monthsInYear) return;
-        const day = target.start + Math.min(dayOfMonth, target.length) - 1;
-        const op = step > 0 ? 'add' : 'subtract';
-        expectWall(`${op}(n, 'year')`, day, () => date[op](1, 'year'));
-        expectWall("set('year')", day, () => date.set('year', m.year + step));
-      });
-      [1, 45].forEach((days) => {
-        expectWall("add(n, 'day')", n + days, () => date.add(days, 'day'));
-        expectWall("subtract(n, 'day')", n - days, () => date.subtract(days, 'day'));
-      });
-      const other = byMonth.get(`${m.year}/${(m.month + 5) % m.monthsInYear}`);
-      if (other) {
-        expectWall("set('month')", other.start + Math.min(dayOfMonth, other.length) - 1,
-          () => date.set('month', other.month));
-      }
-      expectWall("set('date')", m.start + 8, () => date.set('date', 9));
-      const [h, min, s] = time;
-      expectWall("set('hour')", n, () => date.set('hour', 13), [13, min, s]);
-      expectWall("set('minute')", n, () => date.set('minute', 7), [h, 7, s]);
-      expectWall("set('second')", n, () => date.set('second', 8), [h, min, 8]);
-      expectWall("set('millisecond')", n, () => date.set('millisecond', 9), time, 9);
-      // Shorter units count real time.
-      Object.entries({ hour: 3600000, minute: 60000, second: 1000, millisecond: 1 }).forEach(([unit, length]) => {
-        expectInstant(`add(n, '${unit}')`, instant + 37 * length, () => date.add(37, unit));
-        expectInstant(`subtract(n, '${unit}')`, instant - 1501 * length, () => date.subtract(1501, unit));
-        if (unit === 'millisecond') return;
-        const start = Math.floor(wallOf(n) / length) * length;
-        const inZone = (wall) => instantsOf(zone, wall);
-        [['startOf', start], ['endOf', start + length - 1]].forEach(([op, wall]) => {
-          if (inZone(wall).length === 1) {
-            expectInstant(`${op}('${unit}')`, inZone(wall)[0], () => date[op](unit));
-          }
-        });
-      });
+      const wallClock = (m.start + dayOfMonth - 1) * MS_PER_DAY + ((h * 60 + min) * 60 + s) * 1000 + ms;
+      const instant = resolve(zone, wallClock);
+      const label = `${new Date(instant).toISOString()} ${zone}`;
+      const date = dayjs(instant).toCalendarSystem(calendar.name).tz(zone);
+      checkOperations(tally, known, zone, instant, date, label);
+      const same = (name, expected, actual) => tally.check(name, expected, actual, label);
+      const iso = new Date(instant).toISOString();
+      same('utc()', iso, () => date.utc().toISOString());
+      same('clone()', iso, () => date.clone().toISOString());
+      same("locale('en')", iso, () => date.locale('en').toISOString());
+      same("diff(…, 'hour')", 0, () => date.diff(dayjs.utc(instant), 'hour', true));
     })));
   });
   return tally.rows;
 }
 
+/** Zones of the process, and zones of the objects, for `checkClockChanges()`. */
+const PROCESS_ZONES = [
+  'UTC', 'Europe/London', 'America/Sao_Paulo', 'Asia/Tehran', 'Pacific/Auckland', 'Australia/Lord_Howe',
+];
+const TARGET_ZONES = ['UTC', 'Asia/Tehran', 'Asia/Riyadh', 'Europe/Paris', 'Asia/Kolkata', 'Australia/Lord_Howe'];
+
+const HOUR = 3600000;
+const TWINS = 'dayjs(instant).tz(zone), same object for two instants';
+const MISREAD = 'dayjs.tz(text, zone), read as another time by Day.js';
+
+/**
+ * Instants at which a mistake about a clock change shows: every hour within two
+ * days of each clock change of the zones since 1948, every half hour and the last
+ * millisecond close to it, and a spread over 1900–1947, when offsets had seconds.
+ */
+const instantsNearClockChanges = (zones) => {
+  const instants = new Set();
+  zones.forEach((zone) => clockChanges(zone).forEach(({ at }) => {
+    if (at < Date.UTC(1948, 0, 1) || at > Date.UTC(2037, 0, 1)) return;
+    for (let hour = -48; hour <= 48; hour += 1) instants.add(at + hour * HOUR);
+    for (let half = -5; half <= 5; half += 2) instants.add(at + (half * HOUR) / 2);
+    instants.add(at - 1);
+  }));
+  for (let t = Date.UTC(1900, 0, 1); t < Date.UTC(1948, 0, 1); t += 9 * 24 * HOUR + 19043456) instants.add(t);
+  return [...instants].sort((a, b) => a - b);
+};
+
+/**
+ * Objects of the timezone plugin, close to the clock changes of their zone and of
+ * the zone of the process, where Day.js itself goes wrong.
+ *
+ * Nothing is skipped. `.toCalendarSystem(name).tz(zone)` has no exception. Objects
+ * that Day.js put in a zone before can be wrong already, in two cases. There the
+ * calendar must show the time that Day.js gave the object, and a test limits how
+ * often this may happen:
+ *
+ * - `TWINS`: when the clock of the process skips a time, Day.js makes the same object
+ *   from two instants. The check proves for each that the objects are equal.
+ * - `MISREAD`: `dayjs.tz(text, zone)` takes some times next to a clock change for
+ *   times that the clock skips, and moves them.
+ */
+function checkClockChanges(dayjs, calendar, processZone, zone, { every = 1 } = {}) {
+  const tally = new Tally();
+  const known = calendarOf(calendar, 1897, 2040);
+  const identity = (d) => [+d.$d, d.$offset, d.$u, d.$ms, d.$x.$localOffset].join();
+  const view = 'YYYY-MM-DD HH:mm:ss.SSS';
+  const gregorian = (instant) => new Date(instant + offsetAt(zone, instant)).toISOString().slice(0, -1).replace('T', ' ');
+
+  instantsNearClockChanges([processZone, zone]).forEach((instant, index) => {
+    if (index % every) return;
+    const label = `${new Date(instant).toISOString()} ${zone}, process in ${processZone}`;
+    const native = (source) => source.toCalendarSystem(calendar.name);
+    const see = (expected) => `${new Date(expected).toISOString()} ${shownAt(known, zone, expected)}`;
+    const show = (d) => `${d.toISOString()} ${d.format(`${view} Z`)}`;
+
+    checkOperations(tally, known, zone, instant, native(dayjs(instant)).tz(zone), label, { brief: true });
+
+    const source = dayjs(instant).tz(zone);
+    const twin = [-HOUR, HOUR, -HOUR / 2, HOUR / 2, -2 * HOUR, 2 * HOUR].map((distance) => instant + distance)
+      .find((other) => identity(dayjs(other).tz(zone)) === identity(source));
+    if (twin === undefined) {
+      tally.check('dayjs(instant).tz(zone)', see(instant), () => show(native(source)), label);
+      tally.check('dayjs(instant).tz(zone), add a month', see(
+        zonedOperations(known, zone, instant, { brief: true }).find(([name]) => name === "add(1, 'month')")[1]
+      ), () => show(native(source).add(1, 'month')), label);
+    } else {
+      const shown = [instant, twin].find((one) => gregorian(one) === source.format(view));
+      tally.check(TWINS, see(shown), () => show(native(source)), label);
+    }
+
+    // From whole seconds: dayjs.tz() reads fractions of a second before 1970 a second late.
+    const second = Math.floor(instant / 1000) * 1000;
+    const text = gregorian(second).slice(0, 19);
+    const parsed = dayjs.tz(text, zone);
+    const meant = parsed.$offset === undefined ? +parsed.$d
+      : Math.round(parsed.$d - (parsed.$offset + parsed.$x.$localOffset) * 60000);
+    const isRight = instantsOf(zone, second + offsetAt(zone, second)).includes(meant);
+    tally.check(isRight ? 'dayjs.tz(text, zone)' : MISREAD, see(meant), () => show(native(parsed)), label);
+  });
+  return tally.rows;
+}
+
 module.exports = {
-  CALENDARS, TIME_ZONES, checkSystem, checkFactory, checkInstances, checkZones, checkZonedArithmetic,
+  CALENDARS, TIME_ZONES, PROCESS_ZONES, TARGET_ZONES, TWINS, MISREAD,
+  checkSystem, checkFactory, checkInstances, checkZones, checkZonedArithmetic, checkClockChanges,
 };
