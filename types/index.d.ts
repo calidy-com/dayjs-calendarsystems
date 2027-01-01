@@ -17,6 +17,6 @@ declare module 'dayjs' {
 declare const calendarSystemsPlugin: PluginFunc;
 declare namespace calendarSystemsPlugin {
   /** The name a calendar system was registered with. */
-  type CalendarSystem = 'amazigh' | 'chinese' | 'ethiopian' | 'gregory' | 'hebrew' | 'hijri' | 'mars' | 'persian' | (string & {});
+  type CalendarSystem = 'amazigh' | 'chinese' | 'dangi' | 'ethiopian' | 'gregory' | 'hebrew' | 'hijri' | 'mars' | 'persian' | (string & {});
 }
 export = calendarSystemsPlugin;
