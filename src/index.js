@@ -328,6 +328,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     const native = getCalendarSystem(instance.$C).convertFromGregorian(
       localDate,
     );
+    // The Gregorian calendar, under a name of the caller, returns the date that it gets.
+    if (native instanceof Date) return;
     instance.$y = native.year;
     instance.$M = native.month;
     instance.$D = native.day;
@@ -556,6 +558,10 @@ export default (options, dayjsClass, dayjsFactory) => {
       return toNative(plain, this.$C, this.$instant);
     },
 
+    getCalendarSystem() {
+      return getCalendarSystem(this.$C);
+    },
+
     daysInMonth() {
       if (!this.isValid()) return NaN;
       return getCalendarSystem(this.$C).daysInMonth(this.$y, this.$M);
@@ -604,8 +610,13 @@ export default (options, dayjsClass, dayjsFactory) => {
             );
           case "month":
             return edgeOfMonth($M);
-          case "week": {
-            const weekStart = date.$locale().weekStart || 0;
+          case "week":
+          case "isoweek": {
+            // The plugin isoWeek sets the date, which is not exact where two days have the same
+            // one, as on Mars. Without the plugin the unit is unknown.
+            const isIso = unit === "isoweek";
+            if (isIso && !date.isoWeekday) return this.clone();
+            const weekStart = isIso ? 1 : date.$locale().weekStart || 0;
             const gap = ($W - weekStart + 7) % 7;
             return addDays(date, isStart ? -gap : 6 - gap, time);
           }
@@ -785,6 +796,9 @@ export default (options, dayjsClass, dayjsFactory) => {
     plain.$C = GREGORY;
     return plain;
   };
+
+  /** The calendar system of an instance. */
+  proto.getCalendarSystem = () => getCalendarSystem(GREGORY);
 
   // The `isLeapYear` plugin of Day.js is optional, and replaces this if used.
   if (!proto.isLeapYear) {

@@ -12,6 +12,14 @@ import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem"
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
 import AmazighCalendarSystem from "../src/calendarSystems/AmazighCalendarSystem";
+import IndianCalendarSystem from "../src/calendarSystems/IndianCalendarSystem";
+import BuddhistCalendarSystem from "../src/calendarSystems/BuddhistCalendarSystem";
+import RocCalendarSystem from "../src/calendarSystems/RocCalendarSystem";
+import JapaneseCalendarSystem from "../src/calendarSystems/JapaneseCalendarSystem";
+import CopticCalendarSystem from "../src/calendarSystems/CopticCalendarSystem";
+import EthiopianAmeteAlemCalendarSystem from "../src/calendarSystems/EthiopianAmeteAlemCalendarSystem";
+import IslamicCivilCalendarSystem from "../src/calendarSystems/IslamicCivilCalendarSystem";
+import IslamicTabularCalendarSystem from "../src/calendarSystems/IslamicTabularCalendarSystem";
 import MarsCalendarSystem from "../src/calendarSystems/MarsCalendarSystem";
 import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
 import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
@@ -24,6 +32,14 @@ const SYSTEMS = {
   hebrew: new HebrewCalendarSystem(),
   ethiopian: new EthiopianCalendarSystem(),
   amazigh: new AmazighCalendarSystem(),
+  indian: new IndianCalendarSystem(),
+  buddhist: new BuddhistCalendarSystem(),
+  roc: new RocCalendarSystem(),
+  japanese: new JapaneseCalendarSystem(),
+  coptic: new CopticCalendarSystem(),
+  ethioaa: new EthiopianAmeteAlemCalendarSystem(),
+  "islamic-civil": new IslamicCivilCalendarSystem(),
+  "islamic-tbla": new IslamicTabularCalendarSystem(),
   mars: new MarsCalendarSystem(),
   chinese: new ChineseCalendarSystem(),
   dangi: new DangiCalendarSystem(),

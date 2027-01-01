@@ -3,6 +3,7 @@ import CalendarSystemBase from './CalendarSystemBase';
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
+/** The Persian (Jalali) calendar. */
 export default class PersianCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;

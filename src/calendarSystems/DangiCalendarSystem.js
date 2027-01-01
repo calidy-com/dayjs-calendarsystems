@@ -12,6 +12,6 @@ import ChineseCalendarSystem from "./ChineseCalendarSystem";
 
 export default class DangiCalendarSystem extends ChineseCalendarSystem {
   constructor(locale = "en") {
-    super(locale, "dangi");
+    super(locale, { intlCalendar: "dangi" });
   }
 }

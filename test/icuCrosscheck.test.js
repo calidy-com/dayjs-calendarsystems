@@ -12,6 +12,14 @@ import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import EthiopianCalendarSystem from "../src/calendarSystems/EthiopianCalendarSystem";
+import IndianCalendarSystem from "../src/calendarSystems/IndianCalendarSystem";
+import BuddhistCalendarSystem from "../src/calendarSystems/BuddhistCalendarSystem";
+import RocCalendarSystem from "../src/calendarSystems/RocCalendarSystem";
+import JapaneseCalendarSystem from "../src/calendarSystems/JapaneseCalendarSystem";
+import CopticCalendarSystem from "../src/calendarSystems/CopticCalendarSystem";
+import EthiopianAmeteAlemCalendarSystem from "../src/calendarSystems/EthiopianAmeteAlemCalendarSystem";
+import IslamicCivilCalendarSystem from "../src/calendarSystems/IslamicCivilCalendarSystem";
+import IslamicTabularCalendarSystem from "../src/calendarSystems/IslamicTabularCalendarSystem";
 import ChineseCalendarSystem from "../src/calendarSystems/ChineseCalendarSystem";
 import DangiCalendarSystem from "../src/calendarSystems/DangiCalendarSystem";
 
@@ -23,7 +31,16 @@ const SYSTEMS = {
   persian: new PersianCalendarSystem(),
   hebrew: new HebrewCalendarSystem(),
   ethiopic: new EthiopianCalendarSystem(),
-  chinese: new ChineseCalendarSystem(),
+  indian: new IndianCalendarSystem(),
+  buddhist: new BuddhistCalendarSystem(),
+  roc: new RocCalendarSystem(),
+  japanese: new JapaneseCalendarSystem(),
+  coptic: new CopticCalendarSystem(),
+  ethioaa: new EthiopianAmeteAlemCalendarSystem(),
+  "islamic-civil": new IslamicCivilCalendarSystem(),
+  "islamic-tbla": new IslamicTabularCalendarSystem(),
+  // test/chineseOfficial.test.js has the months in which ICU is wrong.
+  chinese: new ChineseCalendarSystem("en", { useIcuMonths: true }),
   dangi: new DangiCalendarSystem(),
 };
 
@@ -65,6 +82,8 @@ describe.each(checks.CALENDARS)("$id equals ICU, $from–$to", (calendar) => {
   test("startOf, endOf, add, subtract, daysInMonth and format", () => {
     expect(mismatches(checks.checkInstances(dayjs, calendar, months))).toEqual({});
   });
+
+  if (calendar.onlyLocal) return;
 
   test("the same in other time zones, with dayjs.tz()", () => {
     expect(mismatches(checks.checkZones(dayjs, calendar))).toEqual({});

@@ -22,7 +22,22 @@ const CALENDARS = [
   { id: 'persian', name: 'persian', className: 'PersianCalendarSystem', from: 1899, to: 2101, leap: 366 },
   { id: 'hebrew', name: 'hebrew', className: 'HebrewCalendarSystem', from: 1899, to: 2101, leap: 383 },
   { id: 'ethiopic', name: 'ethiopic', className: 'EthiopianCalendarSystem', from: 1899, to: 2101, leap: 366 },
-  { id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383 },
+  // Without the corrections of months in which ICU is wrong. test/chineseOfficial.test.js has those.
+  {
+    id: 'chinese', name: 'chinese', className: 'ChineseCalendarSystem', from: 1899, to: 2101, leap: 383, options: { useIcuMonths: true },
+  },
+  // The calendar dates from 1957. The rules are the same before.
+  { id: 'indian', name: 'indian', className: 'IndianCalendarSystem', from: 1700, to: 2400, leap: 366 },
+  // Their rules are short and they share the code of the Indian calendar, so they skip
+  // the checks of time zones, which are about the plugin.
+  { id: 'buddhist', name: 'buddhist', className: 'BuddhistCalendarSystem', from: 1700, to: 2400, leap: 366, onlyLocal: true },
+  // `Intl` counts the years before 1912 from 1 in another era.
+  { id: 'roc', name: 'roc', className: 'RocCalendarSystem', from: 1912, to: 2400, leap: 366, onlyLocal: true },
+  { id: 'japanese', name: 'japanese', className: 'JapaneseCalendarSystem', from: 1873, to: 2400, leap: 366, onlyLocal: true },
+  { id: 'coptic', name: 'coptic', className: 'CopticCalendarSystem', from: 1700, to: 2400, leap: 366, onlyLocal: true },
+  { id: 'ethioaa', name: 'ethioaa', className: 'EthiopianAmeteAlemCalendarSystem', from: 1700, to: 2400, leap: 366, onlyLocal: true },
+  { id: 'islamic-civil', name: 'islamic-civil', className: 'IslamicCivilCalendarSystem', from: 1700, to: 2400, leap: 355, onlyLocal: true },
+  { id: 'islamic-tbla', name: 'islamic-tbla', className: 'IslamicTabularCalendarSystem', from: 1700, to: 2400, leap: 355, onlyLocal: true },
   { id: 'dangi', name: 'dangi', className: 'DangiCalendarSystem', from: 1899, to: 2101, leap: 383 },
 ];
 
@@ -132,7 +147,7 @@ function checkInstances(dayjs, calendar, months = icuMonths(calendar.id, calenda
     const middle = m.start + Math.min(14, m.length - 1);
     const date = native(middle, 15);
 
-    tally.check("format('YYYY-MM-DD HH')", `${m.year}-${pad(m.month + 1)}-${pad(middle - m.start + 1)} 15`,
+    tally.check("format('YYYY-MM-DD HH')", `${String(m.year).padStart(4, '0')}-${pad(m.month + 1)}-${pad(middle - m.start + 1)} 15`,
       () => date.format('YYYY-MM-DD HH'), month);
     tally.check('daysInMonth()', m.length, () => date.daysInMonth(), month);
     tally.check("startOf('month')", expected(m.start), () => wall(date.startOf('month')), month);

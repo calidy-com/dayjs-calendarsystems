@@ -87,6 +87,15 @@ jobs:
       - name: Build project
         run: npm run build
 
+      - name: Use the package as npm would publish it
+        run: npm run test:package
+
+      - name: Run the samples in the documentation
+        run: npm run test:docs
+
+      - name: Build the example page
+        run: npm run build:playground
+
       - name: Check bundle size
         run: npm run size
         continue-on-error: true
@@ -99,6 +108,9 @@ jobs:
             *.min.js
             calendarSystems/
             calendarUtils/
+            esm/
+            helpers/
+            examples/playground/
             index.d.ts
           retention-days: 7
 

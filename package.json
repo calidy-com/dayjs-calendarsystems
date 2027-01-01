@@ -8,16 +8,96 @@
   "module": "dayjs-calendarsystems.esm.min.js",
   "jsnext:main": "dayjs-calendarsystems.esm.min.js",
   "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./esm/index.d.mts",
+        "default": "./esm/index.mjs"
+      },
+      "require": {
+        "types": "./index.d.ts",
+        "default": "./dayjs-calendarsystems.cjs.min.js"
+      }
+    },
+    "./calendarSystems/*.js": {
+      "import": {
+        "types": "./esm/calendarSystems/*.d.mts",
+        "default": "./esm/calendarSystems/*.mjs"
+      },
+      "require": {
+        "types": "./calendarSystems/*.d.ts",
+        "default": "./calendarSystems/*.js"
+      }
+    },
+    "./calendarSystems/*": {
+      "import": {
+        "types": "./esm/calendarSystems/*.d.mts",
+        "default": "./esm/calendarSystems/*.mjs"
+      },
+      "require": {
+        "types": "./calendarSystems/*.d.ts",
+        "default": "./calendarSystems/*.js"
+      }
+    },
+    "./calendarUtils/*.js": {
+      "import": {
+        "types": "./esm/calendarUtils/*.d.mts",
+        "default": "./esm/calendarUtils/*.mjs"
+      },
+      "require": {
+        "types": "./calendarUtils/*.d.ts",
+        "default": "./calendarUtils/*.js"
+      }
+    },
+    "./calendarUtils/*": {
+      "import": {
+        "types": "./esm/calendarUtils/*.d.mts",
+        "default": "./esm/calendarUtils/*.mjs"
+      },
+      "require": {
+        "types": "./calendarUtils/*.d.ts",
+        "default": "./calendarUtils/*.js"
+      }
+    },
+    "./helpers/*.js": {
+      "import": {
+        "types": "./esm/helpers/*.d.mts",
+        "default": "./esm/helpers/*.mjs"
+      },
+      "require": {
+        "types": "./helpers/*.d.ts",
+        "default": "./helpers/*.js"
+      }
+    },
+    "./helpers/*": {
+      "import": {
+        "types": "./esm/helpers/*.d.mts",
+        "default": "./esm/helpers/*.mjs"
+      },
+      "require": {
+        "types": "./helpers/*.d.ts",
+        "default": "./helpers/*.js"
+      }
+    },
+    "./*.min.js": "./*.min.js",
+    "./index.d.ts": "./index.d.ts",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "scripts": {
     "test": "jest",
     "test:icu": "jest --coverage=false icuCrosscheck",
-    "test:matrix": "jest --coverage=false clockChangeMatrix",
+    "test:matrix": "node scripts/clock-changes.js",
     "test:types": "tsc -p test/types",
+    "test:package": "node scripts/check-package.js",
+    "test:docs": "node scripts/check-docs.js",
+    "docs:api": "node scripts/generate-api-docs.js",
+    "build:playground": "esbuild examples/playground/page.mjs --bundle --minify --format=iife --target=es2020 --outfile=examples/playground/page.min.js",
     "crosscheck": "node scripts/icu-crosscheck",
     "lint": "eslint src test scripts builder",
     "prettier": "prettier --write \"docs/**/*.md\"",
     "babel": "cross-env BABEL_ENV=build babel src --out-dir esm --copy-files && node esm",
-    "build": "rm -Rf calendarSystems calendarUtils ./*.min.js index.d.ts && node builder && yarn size",
+    "build": "rm -Rf calendarSystems calendarUtils esm helpers ./*.min.js index.d.ts && node builder && yarn size",
     "sauce": "npx karma start karma.sauce.conf.js",
     "test:sauce": "npm run sauce -- 0 && npm run sauce -- 1 && npm run sauce -- 2  && npm run sauce -- 3",
     "size": "size-limit",
@@ -47,6 +127,31 @@
       "ignore": [
         "dayjs"
       ]
+    },
+    {
+      "name": "one calendar, as ES module",
+      "limit": "3 KB",
+      "path": "esm/calendarSystems/PersianCalendarSystem.mjs"
+    },
+    {
+      "name": "helpers/intl",
+      "limit": "2 KB",
+      "path": "esm/helpers/intl.mjs"
+    },
+    {
+      "name": "helpers/weeks",
+      "limit": "1 KB",
+      "path": "esm/helpers/weeks.mjs"
+    },
+    {
+      "name": "helpers/grid",
+      "limit": "1.5 KB",
+      "path": "esm/helpers/grid.mjs"
+    },
+    {
+      "name": "helpers/input",
+      "limit": "1.5 KB",
+      "path": "esm/helpers/input.mjs"
     }
   ],
   "jest": {
@@ -85,6 +190,16 @@
     "jewish",
     "ethiopic",
     "ethiopian",
+    "indian",
+    "saka",
+    "indian national calendar",
+    "buddhist calendar",
+    "japanese calendar",
+    "minguo",
+    "coptic",
+    "islamic-civil",
+    "dual calendar",
+    "date picker",
     "amazigh",
     "amazigh calendar",
     "dayjs plugin",
@@ -106,6 +221,8 @@
   "files": [
     "calendarSystems",
     "calendarUtils",
+    "esm",
+    "helpers",
     "*.md",
     "*.min.js",
     "index.d.ts"
@@ -121,10 +238,12 @@
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-terser": "^0.4.4",
     "@size-limit/preset-small-lib": "^11.1.4",
+    "astronomy-engine": "^2.1.19",
     "babel-jest": "^29.7.0",
     "babel-preset-minify": "^0.5.2",
     "cross-env": "^7.0.3",
     "dayjs": "^1.11.12",
+    "esbuild": "^0.25.12",
     "eslint": "^8.57.0",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-plugin-import": "^2.29.1",
@@ -132,6 +251,7 @@
     "gzip-size-cli": "^5.1.0",
     "jasmine-core": "^5.2.0",
     "jest": "^29.7.0",
+    "js-yaml": "^3.14.1",
     "karma": "^6.4.4",
     "karma-jasmine": "^5.1.0",
     "karma-sauce-launcher": "^4.3.6",
@@ -142,8 +262,12 @@
     "nodemon": "^3.1.4",
     "pre-commit": "^1.2.2",
     "prettier": "^3.3.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "rollup": "^4.18.1",
     "size-limit": "^11.1.4",
-    "typescript": "^5.5.3"
+    "svelte": "^5.64.0",
+    "typescript": "^5.5.3",
+    "vue": "^3.5.49"
   }
 }

@@ -3,6 +3,7 @@ import CalendarSystemBase from './CalendarSystemBase';
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
+/** The Ethiopian calendar, with 13 months. */
 export default class EthiopianCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;

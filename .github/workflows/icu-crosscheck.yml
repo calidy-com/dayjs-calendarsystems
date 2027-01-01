@@ -7,9 +7,17 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # release-checks.yml, before a version is published
+  workflow_call:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces the run of the one before. Every other run has a group
+# of its own, so a run on main is never cancelled.
+concurrency:
+  group: icu-crosscheck-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   icu-crosscheck:
@@ -44,7 +52,7 @@ jobs:
         run: npm run test:types
 
   # Every hour near every clock change, in the zone of the process and in the zone
-  # of the object. `npm test` runs a sample of it.
+  # of the object. Each job uses all processors of its machine. `npm test` runs a sample.
   clock-changes:
     name: Clock changes (Day.js ${{ matrix.dayjs }}, process in ${{ matrix.tz }})
     runs-on: ubuntu-latest
@@ -77,6 +85,4 @@ jobs:
       - name: Compare with ICU
         run: npm run test:matrix
         env:
-          CI: true
-          MATRIX_EVERY: '1'
           MATRIX_ZONE: ${{ matrix.tz }}

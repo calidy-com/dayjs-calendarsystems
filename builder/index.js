@@ -16,47 +16,83 @@ async function build(option) {
   await bundle.write(option.output)
 }
 
+// Every file of these folders is an import of its own.
+const FOLDERS = ['calendarUtils', 'calendarSystems', 'helpers']
+
+/** ES modules for the `import` condition. They share code, unlike the single files. */
+async function buildModules(files) {
+  const { input, output } = configFactory({ input: files, format: 'esm' })
+  const bundle = await rollup.rollup(input)
+  await bundle.write({
+    ...output,
+    file: undefined,
+    dir: './esm',
+    preserveModules: true,
+    preserveModulesRoot: 'src',
+    entryFileNames: '[name].mjs'
+  })
+}
+
+/** Types of the ES modules: the same, with the file extensions that they need. */
+async function writeModuleTypes(folder = '') {
+  const source = path.join(__dirname, '../types', folder)
+  const target = path.join(__dirname, '../esm', folder)
+  const entries = fs.readdirSync(source, { withFileTypes: true })
+  for (const entry of entries) {
+    const name = path.join(folder, entry.name)
+    if (entry.isDirectory()) {
+      fs.mkdirSync(path.join(target, entry.name), { recursive: true })
+      await writeModuleTypes(name)
+    } else {
+      const types = fs.readFileSync(path.join(source, entry.name), 'utf8')
+        .replace(/from '(\.[^']+)'/g, "from '$1.mjs'")
+        .replace(
+          /export = (\w+);/,
+          'export default $1;\nexport type CalendarSystem = $1.CalendarSystem;'
+        )
+      fs.writeFileSync(path.join(target, entry.name.replace(/\.d\.ts$/, '.d.mts')), types)
+    }
+  }
+}
+
 (async () => {
   try {
     /* eslint-disable no-restricted-syntax, no-await-in-loop */
-    const tools = await promisifyReadDir(path.join(__dirname, '../src/calendarUtils'))
-    for (const tool of tools) {
-      // run builds sequentially to limit RAM usage
-      await build(configFactory({
-        input: `./src/calendarUtils/${tool}`,
-        fileName: `./calendarUtils/${tool}`,
-        name: `dayjs_calendarsystems_calendarutils_${formatName(tool)}`
-      }))
+    const modules = ['./src/index.js']
+    for (const folder of FOLDERS) {
+      const files = await promisifyReadDir(path.join(__dirname, '../src', folder))
+      for (const file of files) {
+        modules.push(`./src/${folder}/${file}`)
+        const prefix = folder === 'calendarSystems' ? '' : `${folder.toLowerCase()}_`
+        // run builds sequentially to limit RAM usage
+        await build(configFactory({
+          input: `./src/${folder}/${file}`,
+          fileName: `./${folder}/${file}`,
+          name: `dayjs_calendarsystems_${prefix}${formatName(file)}`
+        }))
+      }
     }
+    await buildModules(modules)
+    await writeModuleTypes()
 
-    const plugins = await promisifyReadDir(path.join(__dirname, '../src/calendarSystems'))
-    for (const plugin of plugins) {
-      // run builds sequentially to limit RAM usage
-      await build(configFactory({
-        input: `./src/calendarSystems/${plugin}`,
-        fileName: `./calendarSystems/${plugin}`,
-        name: `dayjs_calendarsystems_${formatName(plugin)}`
-      }))
-    }
-
-    build(configFactory({
+    await build(configFactory({
       input: './src/index.js',
       fileName: './dayjs-calendarsystems.min.js',
       format: 'umd',
       name: 'dayjs_calendarsystems'
     }))
 
-    build(configFactory({
+    await build(configFactory({
       input: './src/index.js',
       fileName: './dayjs-calendarsystems.esm.min.js',
       format: 'esm'
     }))
-    build(configFactory({
+    await build(configFactory({
       input: './src/index.js',
       fileName: './dayjs-calendarsystems.cjs.min.js',
       format: 'cjs'
     }))
-    build(configFactory({
+    await build(configFactory({
       input: './src/index.js',
       fileName: './dayjs-calendarsystems.umd.min.js',
       format: 'umd',
@@ -67,5 +103,6 @@ async function build(option) {
 
   } catch (e) {
     console.error(e) // eslint-disable-line no-console
+    process.exitCode = 1
   }
 })()

@@ -29,21 +29,11 @@ import {
   julianToDay,
   nativeToDay,
 } from "../calendarUtils/dayNumbers";
+import { ETHIOPIC_EPOCH, ethiopicRules } from "../calendarUtils/ethiopicRules";
 import { checkMonth } from "../calendarUtils/guards";
 import { generateMonthNames, getMonthName } from "../calendarUtils/IntlUtils";
 
-// 1 Meskerem 1: 0008-08-27 Gregorian (29 August 8 CE in the Julian calendar).
-const EPOCH = gregorianToDay(8, 7, 27);
-
-const ETHIOPIC = {
-  months: 13,
-  meanYear: 365.25,
-  yearStart: (year) => EPOCH + 365 * (year - 1) + Math.floor(year / 4),
-  monthLength(year, month) {
-    if (month < 12) return 30;
-    return ETHIOPIC.yearStart(year + 1) - ETHIOPIC.yearStart(year) - 360;
-  },
-};
+const ETHIOPIC = ethiopicRules();
 
 // Month names in Ge'ez/Amharic
 const ETHIOPIAN_MONTH_NAMES = [
@@ -67,7 +57,7 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
     super();
     this.firstDayOfWeek = 0; // Sunday
     this.locale = locale;
-    this.julianDayEpoch = dayToJulian(EPOCH);
+    this.julianDayEpoch = dayToJulian(ETHIOPIC_EPOCH);
     this.intlCalendar = "ethiopic";
     this.firstMonthNameEnglish = "Meskerem";
     this.monthNamesLocalized = this.monthNames(locale);

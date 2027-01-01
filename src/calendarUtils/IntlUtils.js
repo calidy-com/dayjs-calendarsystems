@@ -10,7 +10,7 @@
  * Returns a function that remembers results by key. Locales can come from users,
  * so the number of entries is limited.
  */
-const createCache = (limit) => {
+export const createCache = (limit) => {
   const entries = new Map();
   return (key, create) => {
     if (!entries.has(key)) {
@@ -57,6 +57,23 @@ export function getLocalizedMonthName(monthIndex, locale = "en") {
 /** Name of the month of a local date in a calendar that `Intl` knows. */
 export function getMonthName(locale, calendar, date) {
   return formatMonth(`${locale}-u-ca-${calendar}`, date);
+}
+
+/**
+ * Names of the months that contain some days, given as day numbers, or undefined if
+ * this runtime does not know the calendar. `Intl` would use the Gregorian one.
+ */
+export function getMonthNamesOn(locale, calendar, month, days) {
+  const names = cachedMonthNames(`${locale}-${calendar}-${month}`, () => {
+    const formatter = new Intl.DateTimeFormat(`${locale}-u-ca-${calendar}`, {
+      month,
+      timeZone: "UTC",
+    });
+    return formatter.resolvedOptions().calendar === calendar
+      ? days.map((day) => formatter.format(day * 86400000))
+      : undefined;
+  });
+  return names && [...names];
 }
 
 /** Month names that depend on the year. `create` makes them if they are not in the cache. */

@@ -3,6 +3,7 @@ import CalendarSystemBase from './CalendarSystemBase';
 type DateLikeObject = { year: number; month: number; day: number; };
 type DayjsLikeObject = { $y: number; $M: number; $D: number; };
 
+/** The Gregorian calendar. The plugin registers it as "gregory". */
 export default class GregoryCalendarSystem extends CalendarSystemBase {
     firstDayOfWeek: number;
     locale: string;
