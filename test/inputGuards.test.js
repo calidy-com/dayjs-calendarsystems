@@ -18,7 +18,11 @@ const SYSTEMS = {
   hebrew: new HebrewCalendarSystem(),
   amazigh: new AmazighCalendarSystem(),
 };
-const IMPOSSIBLE = ["2025", "1", "", null, undefined, true, NaN, 1.5, Infinity, -Infinity, 1e15, -1e15, 1e12];
+const IMPOSSIBLE = [null, undefined, true, NaN, 1.5, Infinity, -Infinity, 1e15, -1e15, 1e12];
+// fromCalendarSystem() accepts text, but only whole numbers in range.
+const NOT_A_NUMBER = ["", " ", "1.5", "1e3", "0x10", "1403a", " 1403", "+", "--1", "۱۴۰۳", "NaN", "Infinity", "999999999999", [1], {}];
+// The conversions take numbers only.
+const TEXT = ["2025", "1"];
 
 // The calendars whose own conversions check their input.
 const CHECKED = ["amazigh"];
@@ -26,7 +30,7 @@ const CHECKED = ["amazigh"];
 dayjs.extend(calendarSystems);
 Object.entries(SYSTEMS).forEach(([name, system]) => dayjs.registerCalendarSystem(name, system));
 
-describe.each(IMPOSSIBLE.map((value) => [value]))("%p is rejected", (value) => {
+describe.each([...IMPOSSIBLE, ...NOT_A_NUMBER].map((value) => [value]))("%p is rejected", (value) => {
   test.each(["gregory", ...Object.keys(SYSTEMS)])("by fromCalendarSystem(%p), before the conversion", (name) => {
     const convert = jest.spyOn(dayjs.getRegisteredCalendarSystem(name), "convertToGregorian");
     expect(() => dayjs.fromCalendarSystem(name, value, 1, 1)).toThrow(RangeError);
@@ -36,6 +40,9 @@ describe.each(IMPOSSIBLE.map((value) => [value]))("%p is rejected", (value) => {
     convert.mockRestore();
   });
 
+});
+
+describe.each([...IMPOSSIBLE, ...NOT_A_NUMBER, ...TEXT].map((value) => [value]))("%p is rejected", (value) => {
   test.each(CHECKED)("by the conversions of %p", (name) => {
     ["convertToGregorian", "convertToJulian"].forEach((method) => {
       expect(() => SYSTEMS[name][method](value, 0, 1)).toThrow(RangeError);
@@ -43,6 +50,17 @@ describe.each(IMPOSSIBLE.map((value) => [value]))("%p is rejected", (value) => {
       expect(() => SYSTEMS[name][method](1403, 0, value)).toThrow(RangeError);
     });
   });
+});
+
+test.each(["gregory", ...Object.keys(SYSTEMS)])("fromCalendarSystem(%p) accepts numbers as text", (name) => {
+  const expected = dayjs.fromCalendarSystem(name, 1403, 5, 10).valueOf();
+  expect(expected).not.toBeNaN();
+  [["1403", 5, 10], [1403, "5", 10], [1403, 5, "10"], ["1403", "05", "10"], ["+1403", "5", "10"]].forEach((fields) => {
+    expect(dayjs.fromCalendarSystem(name, ...fields).valueOf()).toBe(expected);
+  });
+  expect(dayjs.fromCalendarSystem(name, "-10", 1, 1).valueOf()).toBe(
+    dayjs.fromCalendarSystem(name, -10, 1, 1).valueOf(),
+  );
 });
 
 describe.each(CHECKED)("methods of Day.js objects in %p", (name) => {
