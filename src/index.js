@@ -12,7 +12,7 @@
  * and there is no default calendar that one caller could set for another.
  */
 import GregoryCalendarSystem from "./calendarSystems/GregoryCalendarSystem";
-import { checkDate, checkYear } from "./calendarUtils/guards";
+import { checkYear, parseDate } from "./calendarUtils/guards";
 
 const GREGORY = "gregory";
 
@@ -411,7 +411,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     second = 0,
     millisecond = 0,
   ) => {
-    checkDate(year, month, day);
+    // Text must become numbers first: "1403" + 1 is "14031".
+    [year, month, day] = parseDate(year, month, day);
     const gregorian = getCalendarSystem(name).convertToGregorian(
       year,
       month - 1,

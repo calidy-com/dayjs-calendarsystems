@@ -10,6 +10,10 @@ import { CalendarSystemBase } from './CalendarSystemBase';
 /**
  * Mars Calendar System implementing the Darian calendar
  *
+ * EXPERIMENTAL, with known inaccuracies: dates convert back to Gregorian 1 or 2
+ * days early, and `startOf("month")` does not return day 1. See
+ * https://github.com/calidy-com/dayjs-calendarsystems/issues/25
+ *
  * The Darian calendar is a proposed timekeeping system for Mars based on
  * the Martian sol (solar day) and vernal equinox year.
  *
