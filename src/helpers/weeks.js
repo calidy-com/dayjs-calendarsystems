@@ -10,8 +10,8 @@ import { FIRST_DAYS, WEEKENDS } from "../calendarUtils/weekTable";
 const findKey = (table, region) =>
   Object.keys(table).find((key) => table[key].split(" ").includes(region));
 
-/** From the table of this package, for browsers without `getWeekInfo()`. */
-export const getBundledWeekInfo = (locale) => {
+/** From the table of this package: Firefox has `getWeekInfo()` only since version 153. */
+const getBundledWeekInfo = (locale) => {
   const { region } = new Intl.Locale(locale).maximize();
   const [firstDay] = findKey(FIRST_DAYS, region) ?? "1";
   const weekend = [...(findKey(WEEKENDS, region) ?? "60")].map(Number);
