@@ -190,7 +190,7 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
         : names;
     } catch (e) {
       // Fallback to hardcoded names if Intl API fails
-      return ETHIOPIAN_MONTH_NAMES;
+      return [...ETHIOPIAN_MONTH_NAMES];
     }
   }
 

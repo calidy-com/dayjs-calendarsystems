@@ -86,8 +86,8 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
     this.locale = locale;
     this.intlCalendar = "gregory"; // No Intl support for Mars calendar yet
     this.firstMonthNameEnglish = "Sagittarius";
-    this.monthNamesLocalized = MONTH_NAMES_LATIN;
-    this.solsPerMonth = SOLS_PER_MONTH;
+    this.monthNamesLocalized = [...MONTH_NAMES_LATIN];
+    this.solsPerMonth = [...SOLS_PER_MONTH];
   }
 
   /**
@@ -344,7 +344,7 @@ export default class MarsCalendarSystem extends CalendarSystemBase {
    * @returns {Array<string>} Array of month names
    */
   monthNames() {
-    return MONTH_NAMES_LATIN;
+    return [...MONTH_NAMES_LATIN];
   }
 
   /**
