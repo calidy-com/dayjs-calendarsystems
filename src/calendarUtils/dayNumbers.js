@@ -77,7 +77,7 @@ export function nativeToDay(rules, year, month, day) {
   for (let m = 0; m < nativeMonth; m += 1) {
     result += rules.monthLength(nativeYear, m);
   }
-  return result;
+  return checkRange(result);
 }
 
 /** Native `{ year, month, day }` of a day number, with a 0-based month. */
