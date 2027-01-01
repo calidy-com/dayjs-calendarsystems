@@ -9,7 +9,6 @@ from the commits. To update from version 2, read the [migration guide](docs/migr
 ### ⚠ BREAKING CHANGES
 
 * tz(), utc(), utcOffset() and local() of an object with a calendar return an object in the same calendar. They returned a Gregorian one, so format() and year() after them give other values, without an error. Add .toCalendarSystem("gregory") for a Gregorian date.
-* read typed dates strictly, and ask for the first day of a month grid
 * Mars years are 140 or 141 higher: 2024 is 220, not 79. Converted dates that were stored must be converted again. format("dddd") of a Mars date is the weekday on Earth; weekdayName() of the calendar has the sols.
 * conversions throw a RangeError for values that are not integers, for months that the year does not have in the Hebrew, Amazigh and Mars calendars, and for dates that Date cannot hold. A custom calendar with a varying monthsInYear() must implement monthsBefore().
 * Chinese years are numbered by the Gregorian year in which they start, as in ICU (2025, not 4662). isLeapYear(), getZodiacAnimal() and getSexagenaryCycle() already expected that number. Months are numbered by position, 0 to 12 in a year with a leap month.
@@ -38,7 +37,6 @@ from the commits. To update from version 2, read the [migration guide](docs/migr
 * find the exact instant of objects in a named zone ([bd9976a](https://github.com/calidy-com/dayjs-calendarsystems/commit/bd9976afa47da73413b4694368ac481e057f1702))
 * find the instant when the process skips half an hour ([07588b7](https://github.com/calidy-com/dayjs-calendarsystems/commit/07588b7f0afe8a411c3d48e938f9b396a3d2450d))
 * let the Gregorian calendar be registered under another name ([3dfe30e](https://github.com/calidy-com/dayjs-calendarsystems/commit/3dfe30eb66f79849ac733086bfa8814823cb038e))
-* make Hijri, Persian and Ethiopian conversions equal ICU ([eb4024c](https://github.com/calidy-com/dayjs-calendarsystems/commit/eb4024cd834b9dd3922c827d202ddaee2a5566e4))
 * make Hijri, Persian and Ethiopian conversions equal ICU ([ea843dc](https://github.com/calidy-com/dayjs-calendarsystems/commit/ea843dccb3e5c52cb7b28dc8102863e60af3f3eb))
 * make the types of CalendarSystemBase agree with the JavaScript ([556b0a6](https://github.com/calidy-com/dayjs-calendarsystems/commit/556b0a68ff2c2b92bf811969dcc6f6154ac316aa))
 * reject impossible values instead of looping on them ([76479a4](https://github.com/calidy-com/dayjs-calendarsystems/commit/76479a4e5083f5b24a89c944c475e5126983901d))
@@ -48,7 +46,6 @@ from the commits. To update from version 2, read the [migration guide](docs/migr
 * show the time of a Day.js object, in another calendar ([e5a87e8](https://github.com/calidy-com/dayjs-calendarsystems/commit/e5a87e8148002666da5bf2526b0c18e22798ecdd))
 * start and end ISO weeks on the right day on Mars ([cf61f84](https://github.com/calidy-com/dayjs-calendarsystems/commit/cf61f84a4b67a1c6ad0b12cab3328e2c5d1fc56e))
 * stay on the right day where clocks skip midnight ([b10246e](https://github.com/calidy-com/dayjs-calendarsystems/commit/b10246e9f6f24fa0904b3f04d9f40618517420c4))
-* use one leap year rule in the Amazigh calendar ([b25074d](https://github.com/calidy-com/dayjs-calendarsystems/commit/b25074d3620cb860cec92c8b3e050a8ee684c359))
 * use one leap year rule in the Amazigh calendar ([df8836c](https://github.com/calidy-com/dayjs-calendarsystems/commit/df8836c1eac00d2ce0693c5ccb63a4fd634c1779))
 * use the official months of the Chinese calendar where ICU is wrong ([dd53b3b](https://github.com/calidy-com/dayjs-calendarsystems/commit/dd53b3b78b0cc8fe11113b329c50bafbf6a1a2e2))
 * write digits where Intl uses letters, if the caller asks for numerals ([c506a11](https://github.com/calidy-com/dayjs-calendarsystems/commit/c506a116d7e7f81f30c674a215705d4a98c0095b))
@@ -61,7 +58,6 @@ from the commits. To update from version 2, read the [migration guide](docs/migr
 
 ### Documentation
 
-* call Mars experimental and name ICU as the source of Hijri months ([dbb1ef8](https://github.com/calidy-com/dayjs-calendarsystems/commit/dbb1ef8c7819c289a422bed5ba3c72f1d2d1f9cc))
 * keep dates of the example page on one line ([564b7c1](https://github.com/calidy-com/dayjs-calendarsystems/commit/564b7c118589b1cf6303dfbec93bc75f4f9530e5))
 * name the part of the README to which the changelog of version 3 sends readers ([6e8e5e0](https://github.com/calidy-com/dayjs-calendarsystems/commit/6e8e5e0ab3c9114a07a1e059e727606822d430ce))
 * rewrite the documentation, and run every sample in it ([b998adf](https://github.com/calidy-com/dayjs-calendarsystems/commit/b998adfd33763a2f2e8094aab7bc1d8da7f01c87))
