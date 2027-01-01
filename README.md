@@ -222,7 +222,7 @@ need `Intl`, so they give the same dates in runtimes without full ICU data.
 
 ```bash
 npm run test:icu                      # source, in the current time zone (TZ=Asia/Tehran npm run test:icu)
-npm run build && npm run crosscheck   # built package, in five time zones, with counts
+npm run build && npm run crosscheck   # built package, in six time zones, with counts
 ```
 
 ---

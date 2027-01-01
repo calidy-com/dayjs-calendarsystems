@@ -103,4 +103,42 @@ function icuMonths(id, fromGregorianYear, toGregorianYear) {
   return result;
 }
 
-module.exports = { MS_PER_DAY, dayNumber, civil, hasCalendar, icuMonths };
+const zoneFormatters = {};
+const offsets = new Map();
+
+/** Milliseconds that a zone is ahead of UTC at an instant. */
+const offsetAt = (timeZone, instant) => {
+  // Offsets only change on a whole quarter of an hour since 1970, in all zones used here.
+  const quarter = Math.floor(instant / 900000);
+  const key = `${timeZone}${quarter}`;
+  if (!offsets.has(key)) {
+    zoneFormatters[timeZone] = zoneFormatters[timeZone] || new Intl.DateTimeFormat('en-u-ca-gregory', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric',
+    });
+    const parts = {};
+    zoneFormatters[timeZone].formatToParts(quarter * 900000).forEach(({ type, value }) => {
+      parts[type] = Number(value);
+    });
+    const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+    if (offsets.size > 1e6) offsets.clear();
+    offsets.set(key, wall - quarter * 900000);
+  }
+  return offsets.get(key);
+};
+
+/**
+ * The instants at which a clock in the zone shows a time (`Date.UTC()` of its
+ * fields): none if the clock skips it, two if the clock shows it twice.
+ */
+const instantsOf = (timeZone, wall) => {
+  const possible = new Set([-1, 0, 1].map((day) => offsetAt(timeZone, wall + day * MS_PER_DAY)));
+  return [...possible]
+    .filter((offset) => offsetAt(timeZone, wall - offset) === offset)
+    .map((offset) => wall - offset)
+    .sort((a, b) => a - b);
+};
+
+module.exports = {
+  MS_PER_DAY, dayNumber, civil, hasCalendar, icuMonths, offsetAt, instantsOf,
+};

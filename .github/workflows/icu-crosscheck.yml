@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: ['20', '22', '24']
-        tz: [UTC, Asia/Tehran, Asia/Riyadh, Pacific/Auckland, Europe/Paris]
+        tz: [UTC, Asia/Tehran, Asia/Riyadh, Pacific/Auckland, Europe/Paris, Europe/London]
 
     steps:
       - uses: actions/checkout@v4

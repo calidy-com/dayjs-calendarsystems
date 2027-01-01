@@ -153,3 +153,49 @@ test("dayjs.tz(): a day that ends at 23:00 in the zone", () => {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(end.toDate());
   expect(day).toBe("1977-03-21");
 });
+
+describe("dayjs.tz() to the millisecond", () => {
+  const iso = (date) => date.toDate().toISOString();
+  const tehran = (text) => dayjs.tz(text, "Asia/Tehran").toCalendarSystem("persian");
+
+  test.each(["UTC", "Asia/Tehran", "Pacific/Auckland", "Europe/London"])("the process is in %s", (zone) => {
+    setTimeZone(zone);
+    // Before 1970, Day.js reads the milliseconds of a text one second late.
+    const date = tehran("1965-06-10T12:00:00"); // 20 Khordad 1344
+    expect(iso(date.endOf("month"))).toBe("1965-06-21T20:29:59.999Z");
+    expect(iso(date.endOf("day"))).toBe("1965-06-10T20:29:59.999Z");
+    expect(iso(date.startOf("month"))).toBe("1965-05-21T20:30:00.000Z");
+    [0, 1, 500, 999].forEach((ms) => {
+      const end = `.${String(ms).padStart(3, "0")}Z`;
+      const exact = date.add(ms, "millisecond");
+      expect(iso(exact)).toBe(`1965-06-10T08:30:00${end}`);
+      expect(iso(date.set("millisecond", ms))).toBe(`1965-06-10T08:30:00${end}`);
+      expect(iso(exact.add(1, "month"))).toBe(`1965-07-11T08:30:00${end}`);
+      expect(iso(exact.subtract(1, "day"))).toBe(`1965-06-09T08:30:00${end}`);
+      expect(iso(exact.set("date", 1))).toBe(`1965-05-22T08:30:00${end}`);
+      expect(iso(exact.set("hour", 13))).toBe(`1965-06-10T09:30:00${end}`);
+      expect(exact.format("YYYY-MM-DD HH:mm:ss.SSS")).toBe(`1344-03-20 12:00:00${end.slice(0, -1)}`);
+    });
+  });
+
+  test("the result does not depend on the clock changes of the process", () => {
+    // London is at UTC in winter, which Day.js takes for an unknown offset.
+    setTimeZone("Europe/London");
+    const date = dayjs.tz("2013-03-31T00:00:00", "Pacific/Auckland").toCalendarSystem("persian");
+    expect(iso(date.set("hour", 13))).toBe("2013-03-31T00:00:00.000Z");
+    expect(iso(date.add(13, "hour"))).toBe("2013-03-31T00:00:00.000Z");
+    setTimeZone("Pacific/Auckland");
+    const autumn = dayjs.tz("1974-11-21T23:30:00", "Asia/Tehran").toCalendarSystem("persian");
+    expect(iso(autumn.subtract(1501, "hour"))).toBe("1974-09-20T07:00:00.000Z");
+  });
+
+  test("of two equal times the first is taken, and smaller units keep the second", () => {
+    setTimeZone("UTC");
+    const first = dayjs.tz("2025-11-02T12:00:00", "America/New_York").toCalendarSystem("persian").set("hour", 1);
+    expect(iso(first)).toBe("2025-11-02T05:00:00.000Z");
+    const second = first.add(1, "hour");
+    expect(second.format("HH:mm Z")).toBe("01:00 -05:00");
+    expect(iso(second.set("minute", 30))).toBe("2025-11-02T06:30:00.000Z");
+    expect(iso(second.endOf("hour"))).toBe("2025-11-02T06:59:59.999Z");
+  });
+});
