@@ -11,6 +11,7 @@
 
 import CalendarSystemBase from "./CalendarSystemBase";
 import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
+import { checkDate } from "../calendarUtils/guards";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
 export default class AmazighCalendarSystem extends CalendarSystemBase {
@@ -58,6 +59,7 @@ export default class AmazighCalendarSystem extends CalendarSystemBase {
     minute = 0,
     second = 0
   ) {
+    checkDate(calendarYear, calendarMonth, calendarDay);
     // Convert Amazigh year to Gregorian year
     const gregorianYear = calendarYear - 950; // Amazigh calendar starts in 950 BC in the Gregorian calendar
 

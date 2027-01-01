@@ -7,6 +7,7 @@
  * This plugin allows Day.js to work with different calendar systems.
  */
 import GregoryCalendarSystem from "./calendarSystems/GregoryCalendarSystem";
+import { checkDate } from "./calendarUtils/guards";
 
 // The built-in calendar systems
 const calendarSystems = {};
@@ -136,6 +137,16 @@ export default (options, dayjsClass, dayjsFactory) => {
     return wrapper(this.$d, this);
   };
 
+  // For methods of Day.js objects, which give an invalid object instead of throwing.
+  const toGregorian = (name, ...fields) => {
+    try {
+      return calendarSystems[name].convertToGregorian(...fields);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return { year: NaN, month: NaN, day: NaN };
+    }
+  };
+
   // Override the default startOf method to convert the date to the specified calendar system
   dayjsClass.prototype.startOf = function (units, startOf) {
     // startOf -> endOf
@@ -148,7 +159,7 @@ export default (options, dayjsClass, dayjsFactory) => {
         // *.convertToGregorian expects and returns a 0-indexed month
         let convertedDate;
         try {
-          convertedDate = calendarSystems[this.$C].convertToGregorian(y, m, d);
+          convertedDate = toGregorian(this.$C, y, m, d);
           y = convertedDate.year;
           m = convertedDate.month;
           d = convertedDate.day;
@@ -247,7 +258,8 @@ export default (options, dayjsClass, dayjsFactory) => {
       s = $s,
       ms = $ms
     ) => {
-      const { year, month, day } = calendarSystems[$C].convertToGregorian(
+      const { year, month, day } = toGregorian(
+        $C,
         y,
         M,
         d,
@@ -268,11 +280,13 @@ export default (options, dayjsClass, dayjsFactory) => {
       return this;
     };
 
+    // Like `Date`, accept "3" and 3.7 for 3. The conversions do not.
+    const whole = Math.trunc(int);
     const unitSetters = {
-      date: () => instanceFactory(int, $M),
-      day: () => instanceFactory(int, $M),
-      month: () => instanceFactory($D, int),
-      year: () => instanceFactory($D, $M, int),
+      date: () => instanceFactory(whole, $M),
+      day: () => instanceFactory(whole, $M),
+      month: () => instanceFactory($D, whole),
+      year: () => instanceFactory($D, $M, whole),
       hour: () => instanceFactory($D, $M, $y, int),
       minute: () => instanceFactory($D, $M, $y, $H, int),
       second: () => instanceFactory($D, $M, $y, $H, $m, int),
@@ -300,7 +314,8 @@ export default (options, dayjsClass, dayjsFactory) => {
       return oldAdd.bind(this)(number, units);
     }
     const instanceFactorySet = (n) => {
-      const convertedDate = calendarSystems[this.$C].convertToGregorian(
+      const convertedDate = toGregorian(
+        this.$C,
         this.$y,
         this.$M,
         this.$D,
@@ -391,9 +406,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     if (newInstance.$C !== calendar) {
       // if target calendar is gregorian, convert to gregorian, otherwise convert to calendar
       if (calendar === "gregory") {
-        const convertedDate = calendarSystems[
-          newInstance.$C || "gregory"
-        ].convertToGregorian(
+        const convertedDate = toGregorian(
+          newInstance.$C || "gregory",
           newInstance.$y,
           newInstance.$M,
           newInstance.$D,
@@ -529,6 +543,7 @@ export default (options, dayjsClass, dayjsFactory) => {
     second = 0,
     millisecond = 0
   ) => {
+    checkDate(year, month, day);
     if (!calendarSystems[name]) {
       throw new Error(`Calendar system '${name}' is not registered.`);
     }
