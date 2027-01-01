@@ -121,8 +121,8 @@ Yours is missing? [Write it](docs/custom-calendars.md) in a few lines, or
 calculate. The result does not depend on the time zone of the server.
 
 ```javascript
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

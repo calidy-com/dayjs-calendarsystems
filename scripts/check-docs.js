@@ -188,13 +188,15 @@ function checkPage(page, index) {
       return;
     }
     const zone = /TZ=(\S+)/.exec(info)?.[1] ?? '';
+    // It continues the samples without a time zone.
+    if (zone && !parts[zone]) parts[zone] = [...(parts[''] ?? [])];
     const checked = withChecks(code, page, line);
     const js = language === 'typescript' ? esbuild.transformSync(checked, { loader: 'ts', target: 'node20', tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: true } } }).code : checked;
     const body = js.replace(/^import [\s\S]*?['"];$/gm, (statement) => {
       imports.add(linked(statement));
       return '';
     });
-    parts[zone] = parts[zone] || [];
+    parts[zone] = parts[zone] ?? [];
     parts[zone].push(body);
   });
 
@@ -216,7 +218,11 @@ const props = ${props};
 ${RENDERERS[kind]}
 const tidy = ${tidy};
 ${RUNTIME}
-$check(tidy(html), tidy(${JSON.stringify(html)}), ${JSON.stringify(`${page}:${line}`)});
+// "…" stands for the parts that the page leaves out.
+const parts = tidy(${JSON.stringify(html)}).split('…').map((part) => part.trim());
+const written = tidy(html);
+const hasAll = parts.reduce((from, part) => (from < 0 ? from : written.indexOf(part, from)), 0) >= 0;
+$check(parts.length > 1 && hasAll ? '' : written, parts.length > 1 && hasAll ? '' : parts.join('…'), ${JSON.stringify(`${page}:${line}`)});
 process.stdout.write('COUNT ' + $count + '\\n');\n`, page);
   });
   return { page, samples: samples.length, compared };
