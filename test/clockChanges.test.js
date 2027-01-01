@@ -245,6 +245,12 @@ describe("the instant of an object in a named zone", () => {
     });
   });
 
+  test("is found when the process skips half an hour", () => {
+    setTimeZone("Australia/Lord_Howe"); // from 00:00 to 00:30 on this day
+    const date = persian(dayjs("1981-03-01T00:00Z").tz("UTC"));
+    expect(date.add(1, "hour").toISOString()).toBe("1981-03-01T01:00:00.000Z");
+  });
+
   test("shows the time that Day.js shows after its own arithmetic", () => {
     ["UTC", "Europe/London", "America/New_York"].forEach((zone) => {
       setTimeZone(zone);
