@@ -17,8 +17,8 @@ export declare abstract class CalendarSystemBase {
     getLocalizedMonthName(monthIndex: number): string;
     localeOverride(locale: string): Object;
     validateDate(date: Date | DateLikeObject | DayjsLikeObject | string | number | undefined | null): Date;
-    isLeapYear?(): boolean;
-    daysInMonth?(): number;
+    isLeapYear?(year?: number | null): boolean;
+    daysInMonth?(year: number, month: number): number;
     startOf?(units: OpUnitType,isStartOf: Boolean): Dayjs;
     endOf?(units: OpUnitType): Dayjs;
 }

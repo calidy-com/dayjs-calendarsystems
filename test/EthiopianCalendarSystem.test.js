@@ -83,10 +83,8 @@ describe("EthiopianCalendarSystem", () => {
   describe("Julian Day Conversions", () => {
     test("should convert Ethiopian epoch to Julian Day", () => {
       // Ethiopian year 1, Meskerem 1
-      // Expected JD: 1724220.5 (corresponds to August 29, 8 CE)
-      const jd = ethiopianCalendar.convertToJulian(1, 0, 1);
-      // Allow ±1 day difference due to implementation rounding
-      expect(Math.abs(jd - 1724220.5)).toBeLessThanOrEqual(1);
+      // August 27, 8 CE (Gregorian) at midnight
+      expect(ethiopianCalendar.convertToJulian(1, 0, 1)).toBe(1724220.5);
     });
 
     test("should convert Julian Day back to Ethiopian date", () => {
@@ -94,9 +92,7 @@ describe("EthiopianCalendarSystem", () => {
       const [year, month, day] = ethiopianCalendar.convertFromJulian(jd);
       expect(year).toBe(1);
       expect(month).toBe(0);
-      // Allow slight variation due to rounding in JD conversion
-      expect(day).toBeGreaterThanOrEqual(1);
-      expect(day).toBeLessThanOrEqual(2);
+      expect(day).toBe(1);
     });
 
     test("should handle round-trip JD conversions", () => {
@@ -110,12 +106,7 @@ describe("EthiopianCalendarSystem", () => {
       testDates.forEach(({ year, month, day }) => {
         const jd = ethiopianCalendar.convertToJulian(year, month, day);
         const [y, m, d] = ethiopianCalendar.convertFromJulian(jd);
-        // Allow ±1 year difference for year boundary dates
-        expect(Math.abs(y - year)).toBeLessThanOrEqual(1);
-        // Allow ±1 month difference
-        expect(Math.abs(m - month)).toBeLessThanOrEqual(1);
-        // Allow ±2 day difference due to rounding in JD conversions
-        expect(Math.abs(d - day)).toBeLessThanOrEqual(2);
+        expect([y, m, d]).toEqual([year, month, day]);
       });
     });
   });

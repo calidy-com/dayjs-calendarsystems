@@ -15,17 +15,34 @@
  * The Ethiopian calendar is approximately 7-8 years behind the Gregorian calendar.
  * Leap years occur every 4 years without exception.
  *
- * Epoch: August 29, 8 CE (Gregorian) or August 27, 8 CE (Julian)
- * New Year (Enkutatash): September 11 (or September 12 in leap year before Gregorian leap year)
+ * Epoch: August 27, 8 CE (Gregorian) or August 29, 8 CE (Julian)
+ * New Year (Enkutatash): September 11, or September 12 before a Gregorian leap year
+ * (1900-2099)
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
-import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
+import {
+  dayToGregorian,
+  dayToJulian,
+  dayToNative,
+  gregorianToDay,
+  julianToDay,
+  nativeToDay,
+} from "../calendarUtils/dayNumbers";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
 
-// Ethiopian calendar epoch in Julian Day Number
-// Corresponds to August 29, 8 CE (Gregorian) / August 27, 8 CE (Julian)
-const ETHIOPIAN_EPOCH_JD = 1724220.5;
+// 1 Meskerem 1: 0008-08-27 Gregorian (29 August 8 CE in the Julian calendar).
+const EPOCH = gregorianToDay(8, 7, 27);
+
+const ETHIOPIC = {
+  months: 13,
+  meanYear: 365.25,
+  yearStart: (year) => EPOCH + 365 * (year - 1) + Math.floor(year / 4),
+  monthLength(year, month) {
+    if (month < 12) return 30;
+    return ETHIOPIC.yearStart(year + 1) - ETHIOPIC.yearStart(year) - 360;
+  },
+};
 
 // Month names in Ge'ez/Amharic
 const ETHIOPIAN_MONTH_NAMES = [
@@ -49,7 +66,7 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
     super();
     this.firstDayOfWeek = 0; // Sunday
     this.locale = locale;
-    this.julianDayEpoch = ETHIOPIAN_EPOCH_JD;
+    this.julianDayEpoch = dayToJulian(EPOCH);
     this.intlCalendar = "ethiopic";
     this.firstMonthNameEnglish = "Meskerem";
     this.monthNamesLocalized = generateMonthNames(
@@ -89,13 +106,7 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
       throw new Error("Invalid month. Ethiopian calendar has months 0-12.");
     }
 
-    // Months 0-11 have 30 days
-    if (month < 12) {
-      return 30;
-    }
-
-    // Month 12 (Pagumen) has 5 days, or 6 in leap year
-    return this.isLeapYear(year) ? 6 : 5;
+    return ETHIOPIC.monthLength(year, month);
   }
 
   /**
@@ -110,20 +121,12 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
    * @returns {number} Julian Day Number
    */
   convertToJulian(year, month, day, hour = 0, minute = 0, second = 0) {
-    // Calculate the Julian Day number for the start of this Ethiopian year
-    const yearStart = (year - 1) * 365 + Math.floor((year - 1) / 4) + this.julianDayEpoch;
-
-    // Add days for complete months
-    const daysFromMonths = month * 30;
-
-    // Calculate the Julian Day number for this Ethiopian date
-    const julianDay = yearStart + daysFromMonths + day - 1;
-
-    // Add time component
-    const timeInDays = (second + 60 * (minute + 60 * hour)) / 86400.0;
-
-    // Return the total Julian Day number, adjusting for noon start of Julian Day
-    return julianDay + timeInDays + 0.5;
+    return dayToJulian(
+      nativeToDay(ETHIOPIC, year, month, day),
+      hour,
+      minute,
+      second
+    );
   }
 
   /**
@@ -133,32 +136,10 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
    * @returns {Array} [year, month, day] with 0-based month
    */
   convertFromJulian(julianDayNumber) {
-    // Adjust to start of day
-    julianDayNumber = Math.floor(julianDayNumber + 0.5);
-
-    // Calculate the number of days since Ethiopian epoch
-    const daysSinceEpoch = julianDayNumber - this.julianDayEpoch;
-
-    // Calculate the Ethiopian year
-    // Using the formula: year = floor((4 * daysSinceEpoch + 1463) / 1461)
-    const year = Math.floor((4 * daysSinceEpoch + 1463) / 1461);
-
-    // Calculate day of year (0-based)
-    const yearStart = (year - 1) * 365 + Math.floor((year - 1) / 4) + this.julianDayEpoch;
-    const dayOfYear = julianDayNumber - yearStart;
-
-    // Calculate month and day
-    let month, day;
-    if (dayOfYear < 360) {
-      // First 12 months (30 days each)
-      month = Math.floor(dayOfYear / 30);
-      day = dayOfYear % 30 + 1;
-    } else {
-      // 13th month (Pagumen)
-      month = 12;
-      day = dayOfYear - 360 + 1;
-    }
-
+    const { year, month, day } = dayToNative(
+      ETHIOPIC,
+      julianToDay(julianDayNumber)
+    );
     return [year, month, day];
   }
 
@@ -170,30 +151,10 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
    */
   convertFromGregorian(date) {
     date = this.validateDate(date);
-
-    // Convert Gregorian to Julian Day Number
-    const julianDay =
-      CalendarUtils.gregorian_to_jd(
-        date.getFullYear(),
-        date.getMonth() + 1,
-        date.getDate()
-      ) +
-      Math.floor(
-        date.getSeconds() +
-          60 * (date.getMinutes() + 60 * date.getHours()) +
-          0.5
-      ) /
-        86400.0 -
-      0.5;
-
-    // Convert Julian Day to Ethiopian date
-    const [year, month, day] = this.convertFromJulian(julianDay);
-
-    return {
-      year: year,
-      month: month, // 0-based
-      day: day
-    };
+    return dayToNative(
+      ETHIOPIC,
+      gregorianToDay(date.getFullYear(), date.getMonth(), date.getDate())
+    );
   }
 
   /**
@@ -202,39 +163,10 @@ export default class EthiopianCalendarSystem extends CalendarSystemBase {
    * @param {number} year - Ethiopian year
    * @param {number} month - Month (0-based)
    * @param {number} day - Day of month (1-based)
-   * @param {number} hour - Hour (0-23)
-   * @param {number} minute - Minute (0-59)
-   * @param {number} second - Second (0-59)
-   * @param {number} millisecond - Millisecond (0-999)
    * @returns {object} {year, month, day} - Gregorian date with 0-based month
    */
-  convertToGregorian(
-    year,
-    month,
-    day,
-    hour = 0,
-    minute = 0,
-    second = 0,
-    millisecond = 0
-  ) {
-    // Convert Ethiopian to Julian Day Number
-    const julianDay = this.convertToJulian(
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      second
-    );
-
-    // Convert Julian Day to Gregorian
-    const gregorianArray = CalendarUtils.jd_to_gregorian(julianDay);
-
-    return {
-      year: gregorianArray[0],
-      month: gregorianArray[1] - 1, // Convert to 0-based
-      day: gregorianArray[2]
-    };
+  convertToGregorian(year, month, day) {
+    return dayToGregorian(nativeToDay(ETHIOPIC, year, month, day));
   }
 
   /**

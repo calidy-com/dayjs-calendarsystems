@@ -10,8 +10,71 @@
  */
 
 import CalendarSystemBase from "./CalendarSystemBase";
-import * as CalendarUtils from "../calendarUtils/fourmilabCalendar";
+import {
+  dayToGregorian,
+  dayToJulian,
+  dayToNative,
+  gregorianToDay,
+  nativeToDay,
+} from "../calendarUtils/dayNumbers";
 import { generateMonthNames } from "../calendarUtils/IntlUtils";
+import {
+  FIRST_YEAR,
+  LAST_YEAR,
+  MONTH_LENGTHS,
+} from "../calendarUtils/ummAlQuraTable";
+
+// Day number of 1 Muharram 1 AH in the civil calendar (0622-07-19 Gregorian).
+const EPOCH = -492148;
+const BASE64 =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+const isTabulated = (year) => year >= FIRST_YEAR && year <= LAST_YEAR;
+
+/** Civil (tabular) calendar: 30-year cycle with 11 leap years. */
+const civilYearStart = (year) =>
+  EPOCH + 354 * (year - 1) + Math.floor((11 * year + 3) / 30);
+
+/** Month lengths of a tabulated year: bit n is set when month n has 30 days. */
+const lengthBits = (year) => {
+  const i = (year - FIRST_YEAR) * 2;
+  return (
+    BASE64.indexOf(MONTH_LENGTHS[i]) * 64 + BASE64.indexOf(MONTH_LENGTHS[i + 1])
+  );
+};
+
+// First day of every tabulated year, filled on first use.
+let tabulatedYearStarts;
+
+/**
+ * The Umm al-Qura calendar is published by Saudi Arabia, not computed, so its
+ * month lengths come from a table (AH 1300–1600, 1882–2174). Outside the table
+ * there is no official calendar; like ICU, we continue with the civil calendar,
+ * which joins the table without a gap at both ends.
+ */
+const UMM_AL_QURA = {
+  months: 12,
+  meanYear: 354.3667,
+  monthLength(year, month) {
+    if (isTabulated(year)) return 29 + ((lengthBits(year) >> month) & 1);
+    if (month === 11) {
+      return civilYearStart(year + 1) - civilYearStart(year) - 325;
+    }
+    return 30 - (month % 2);
+  },
+  yearStart(year) {
+    if (!isTabulated(year)) return civilYearStart(year);
+    if (!tabulatedYearStarts) {
+      let start = civilYearStart(FIRST_YEAR);
+      tabulatedYearStarts = [];
+      for (let y = FIRST_YEAR; y <= LAST_YEAR; y += 1) {
+        tabulatedYearStarts.push(start);
+        for (let m = 0; m < 12; m += 1) start += UMM_AL_QURA.monthLength(y, m);
+      }
+    }
+    return tabulatedYearStarts[year - FIRST_YEAR];
+  },
+};
 
 export default class HijriCalendarSystem extends CalendarSystemBase {
   constructor(locale = "en") {
@@ -27,11 +90,8 @@ export default class HijriCalendarSystem extends CalendarSystemBase {
     );
   }
 
-  // Expects a zero-based month index
-  // The Julian Day starts at noon, not at midnight.
-  // So, when you convert a Gregorian date to a Julian Day number,
-  // the result is the Julian Day number for the noon of that day.
-  // If the time of the date is noon or later, the Julian Day number will be for the next day.
+  // Expects a 0-based month. Returns the Julian Day of the given wall-clock time;
+  // a civil day starts at midnight, so the result ends in .5 at 00:00.
   convertToJulian(
     calendarYear,
     calendarMonth,
@@ -40,151 +100,42 @@ export default class HijriCalendarSystem extends CalendarSystemBase {
     minute = 0,
     second = 0
   ) {
-    // First convert Hijri to Gregorian
-    const gregorian = this.convertToGregorian(
-      calendarYear,
-      calendarMonth,
-      calendarDay,
+    return dayToJulian(
+      nativeToDay(UMM_AL_QURA, calendarYear, calendarMonth, calendarDay),
       hour,
       minute,
       second
     );
+  }
 
-    // Then convert Gregorian to Julian Day
-    return (
-      CalendarUtils.gregorian_to_jd(
-        gregorian.year,
-        gregorian.month + 1,
-        gregorian.day
-      ) +
-      Math.floor(second + 60 * (minute + 60 * hour) + 0.5) / 86400.0 -
-      0.5
+  /**
+   * @param {Date} date - read in local time; the time of day does not matter
+   * @returns {{year: number, month: number, day: number}} 0-based month
+   */
+  convertFromGregorian(date) {
+    date = this.validateDate(date);
+    return dayToNative(
+      UMM_AL_QURA,
+      gregorianToDay(date.getFullYear(), date.getMonth(), date.getDate())
     );
   }
 
-  convertFromGregorian(date) {
-    date = this.validateDate(date);
-
-    // Use Intl.DateTimeFormat with islamic-umalqura calendar for accurate conversion
-    // The Islamic calendar has multiple variants; islamic-umalqura is based on astronomical
-    // observations and is the official calendar used in Saudi Arabia
-    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      timeZone: 'UTC'
-    });
-
-    // Create a UTC date to avoid timezone issues
-    const utcDate = new Date(Date.UTC(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-      date.getHours(),
-      date.getMinutes(),
-      date.getSeconds(),
-      date.getMilliseconds()
-    ));
-
-    // Format the date and parse the parts
-    const parts = formatter.formatToParts(utcDate);
-    const hijriDate = {};
-
-    parts.forEach(part => {
-      if (part.type === 'year') {
-        hijriDate.year = parseInt(part.value, 10);
-      } else if (part.type === 'month') {
-        hijriDate.month = parseInt(part.value, 10) - 1; // Convert to 0-based
-      } else if (part.type === 'day') {
-        hijriDate.day = parseInt(part.value, 10);
-      }
-    });
-
-    return hijriDate;
+  /**
+   * Expects and returns a 0-based month. Months and days may overflow: day 0 is
+   * the last day of the previous month.
+   */
+  convertToGregorian(calendarYear, calendarMonth, calendarDay) {
+    return dayToGregorian(
+      nativeToDay(UMM_AL_QURA, calendarYear, calendarMonth, calendarDay)
+    );
   }
 
-  // Returns a zero-based month index
-  // Expects a zero-based month index
-  convertToGregorian(
-    calendarYear,
-    calendarMonth,
-    calendarDay,
-    hour = 0,
-    minute = 0,
-    second = 0,
-    millisecond = 0
-  ) {
-    // Since Intl API only converts Gregorian->Hijri, we use binary search
-    // to find the Gregorian date that corresponds to the given Hijri date
-
-    // Approximate starting year: Hijri year 1 ≈ Gregorian year 622 CE
-    const approxYear = Math.floor(calendarYear - 1 + 622 + (calendarYear - 1) * 0.030684); // Adjust for year length difference
-
-    // Search within a range of ±2 years
-    let low = Date.UTC(approxYear - 2, 0, 1);
-    let high = Date.UTC(approxYear + 2, 11, 31);
-    let result = null;
-
-    // Binary search for the matching date
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      const midDate = new Date(mid);
-      const hijri = this.convertFromGregorian(midDate);
-
-      // Compare Hijri dates
-      if (hijri.year === calendarYear &&
-          hijri.month === calendarMonth &&
-          hijri.day === calendarDay) {
-        result = midDate;
-        break;
-      }
-
-      // Calculate comparison value
-      const hijriValue = hijri.year * 10000 + (hijri.month + 1) * 100 + hijri.day;
-      const targetValue = calendarYear * 10000 + (calendarMonth + 1) * 100 + calendarDay;
-
-      if (hijriValue < targetValue) {
-        low = mid + 86400000; // Add one day in milliseconds
-      } else {
-        high = mid - 86400000; // Subtract one day in milliseconds
-      }
-    }
-
-    if (!result) {
-      // Fallback: Use old Julian Day method if binary search fails
-      // This uses the arithmetic Islamic calendar as an approximation
-      const julianDay = CalendarUtils.islamic_to_jd(
-        calendarYear,
-        calendarMonth + 1,
-        calendarDay
-      ) + Math.floor(second + 60 * (minute + 60 * hour) + 0.5) / 86400.0;
-
-      const gregorianDateArray = CalendarUtils.jd_to_gregorian(julianDay);
-      return {
-        year: gregorianDateArray[0],
-        month: gregorianDateArray[1] - 1,
-        day: gregorianDateArray[2],
-      };
-    }
-
-    // Set the time components
-    result.setUTCHours(hour);
-    result.setUTCMinutes(minute);
-    result.setUTCSeconds(second);
-    result.setUTCMilliseconds(millisecond);
-
-    return {
-      year: result.getUTCFullYear(),
-      month: result.getUTCMonth(), // Already 0-based
-      day: result.getUTCDate(),
-    };
-  }
-
-  isLeapYear(year=null) {
-    if(year === null) {
+  /** A leap year has 355 days. */
+  isLeapYear(year = null) {
+    if (year === null) {
       year = this.$y;
     }
-    return CalendarUtils.leap_islamic(year);
+    return UMM_AL_QURA.yearStart(year + 1) - UMM_AL_QURA.yearStart(year) > 354;
   }
 
   /**
@@ -192,17 +143,10 @@ export default class HijriCalendarSystem extends CalendarSystemBase {
    *
    * @param {number} year - Hijri year
    * @param {number} month - Month (0-based, 0 = Muharram)
-   * @returns {number} Number of days in the month
+   * @returns {number} Number of days in the month (29 or 30)
    */
   daysInMonth(year, month) {
-    // In the Islamic calendar:
-    // Odd months (0, 2, 4, 6, 8, 10) have 30 days
-    // Even months (1, 3, 5, 7, 9) have 29 days
-    // Month 11 (Dhu al-Hijjah) has 29 days in common years and 30 days in leap years
-    if (month === 11) {
-      return this.isLeapYear(year) ? 30 : 29;
-    }
-    return (month % 2 === 0) ? 30 : 29;
+    return UMM_AL_QURA.monthLength(year, month);
   }
 
   monthNames(

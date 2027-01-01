@@ -52,7 +52,7 @@ describe("HijriCalendarSystem - Issue #7 Fix", () => {
       ];
 
       const results = times.map(({ hour, minute, second }) => {
-        const date = new Date(Date.UTC(2025, 6, 6, hour, minute, second));
+        const date = new Date(2025, 6, 6, hour, minute, second);
         return hijriCalendar.convertFromGregorian(date);
       });
 
@@ -90,13 +90,13 @@ describe("HijriCalendarSystem - Issue #7 Fix", () => {
     });
   });
 
-  describe("convertToGregorian with binary search", () => {
+  describe("convertToGregorian", () => {
     test("should convert Hijri 1447/01/11 back to Gregorian", () => {
       const convertedDate = hijriCalendar.convertToGregorian(1447, 0, 11);
 
       expect(convertedDate.year).toBe(2025);
       expect(convertedDate.month).toBe(6); // July (0-based)
-      expect(convertedDate.day).toBe(7); // Based on Umm al-Qura calendar (islamic-umalqura)
+      expect(convertedDate.day).toBe(6); // July 6, 2025 converts to 1447/01/11 above
     });
 
     test("should convert Hijri 1444/09/23 back to Gregorian", () => {
@@ -112,7 +112,7 @@ describe("HijriCalendarSystem - Issue #7 Fix", () => {
 
       expect(convertedDate.year).toBe(2025);
       expect(convertedDate.month).toBe(6); // July (0-based)
-      expect(convertedDate.day).toBe(7); // Based on Umm al-Qura calendar (islamic-umalqura)
+      expect(convertedDate.day).toBe(6); // July 6, 2025 converts to 1447/01/11 above
       // Time components are not validated in this test as they're set separately
     });
   });
@@ -132,10 +132,9 @@ describe("HijriCalendarSystem - Issue #7 Fix", () => {
         hijri.day
       );
 
-      // Should match the original date (allowing ±1 day due to calendar differences)
       expect(gregorian.year).toBe(2025);
       expect(gregorian.month).toBe(6);
-      expect(Math.abs(gregorian.day - 8)).toBeLessThanOrEqual(1);
+      expect(gregorian.day).toBe(8);
     });
 
     test("should handle multiple round-trip conversions", () => {

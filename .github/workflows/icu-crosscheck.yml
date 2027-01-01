@@ -1,0 +1,41 @@
+name: ICU cross-check
+
+# The calendars must equal ICU. Runs on every pull request, whatever its base
+# branch, in several time zones because conversions read local dates.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  icu-crosscheck:
+    name: ICU cross-check (Node ${{ matrix.node-version }}, ${{ matrix.tz }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '22', '24']
+        tz: [UTC, Asia/Tehran, Asia/Riyadh, Pacific/Auckland, Europe/Paris]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Compare with ICU
+        run: npm run test:icu -- conversionRegressions
+        env:
+          CI: true
+          TZ: ${{ matrix.tz }}

@@ -518,7 +518,8 @@ export default (options, dayjsClass, dayjsFactory) => {
     return localeConfig; // eslint-disable-line consistent-return
   };
 
-  // Convert a date from a specific calendar system to a Day.js instance
+  // Create a Day.js instance from a date in a calendar system.
+  // The month is 1-based here (1 = first month), unlike `.month()`.
   dayjsFactory.fromCalendarSystem = (
     name,
     year,
@@ -532,18 +533,15 @@ export default (options, dayjsClass, dayjsFactory) => {
     if (!calendarSystems[name]) {
       throw new Error(`Calendar system '${name}' is not registered.`);
     }
-    const convertedDate = calendarSystems[name].convertToGregorian(
+    const gregorian = calendarSystems[name].convertToGregorian(
       year,
-      month,
-      day,
-      hour,
-      minute,
-      second,
-      millisecond
+      month - 1,
+      day
     );
-    return dayjsFactory(
-      convertedDate.year + "-" + convertedDate.month + "-" + convertedDate.day
-    );
+    const date = new Date(0);
+    date.setFullYear(gregorian.year, gregorian.month, gregorian.day);
+    date.setHours(hour, minute, second, millisecond);
+    return dayjsFactory(date);
   };
 
   // Register the Gregorian calendar system by default

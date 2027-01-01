@@ -39,9 +39,8 @@ describe("HijriCalendarSystem", () => {
     expect(converted2.day).toEqual(10);
   });
 
-  test("convertToGregorian should use binary search with Intl API", () => {
+  test("convertToGregorian should invert convertFromGregorian", () => {
     // Test conversion from Hijri back to Gregorian
-    // Uses binary search since Intl API only works one way
 
     // Ramadan 23, 1444 should be April 14, 2023
     const convertedDate = hijriCalendar.convertToGregorian(1444, 8, 23);
@@ -51,17 +50,17 @@ describe("HijriCalendarSystem", () => {
   });
 
   test("convertToGregorian should handle Muharram 1447 dates (Issue #7)", () => {
-    // Muharram 11, 1447 should be July 7, 2025 (based on Umm al-Qura calendar)
+    // Muharram 11, 1447 is July 6, 2025, as in the forward conversion above
     const converted1 = hijriCalendar.convertToGregorian(1447, 0, 11);
     expect(converted1.year).toEqual(2025);
     expect(converted1.month).toEqual(6); // July (0-based)
-    expect(converted1.day).toEqual(7);
+    expect(converted1.day).toEqual(6);
 
-    // Muharram 10, 1447 should be July 6, 2025 (based on Umm al-Qura calendar)
+    // Muharram 10, 1447 is July 5, 2025
     const converted2 = hijriCalendar.convertToGregorian(1447, 0, 10);
     expect(converted2.year).toEqual(2025);
     expect(converted2.month).toEqual(6); // July (0-based)
-    expect(converted2.day).toEqual(6);
+    expect(converted2.day).toEqual(5);
   });
 
   test("round-trip conversion should preserve dates", () => {
