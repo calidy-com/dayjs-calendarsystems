@@ -99,6 +99,13 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 | **Amazigh** (Berber) ⵣ | North Africa (~30M) | ✅ Production | `AmazighCalendarSystem` |
 | **Mars** (Darian) 🔴 | Future Mars settlers 🚀 | ✅ Production | `MarsCalendarSystem` |
 | **Indian** (Saka) 🇮🇳 | India, civil calendar | ✅ Production | `IndianCalendarSystem` |
+| **Buddhist** 🇹🇭 | Thailand | ✅ Production | `BuddhistCalendarSystem` |
+| **Japanese** 🇯🇵 | Japan, with eras | ✅ Production | `JapaneseCalendarSystem` |
+| **Minguo** (ROC) 🇹🇼 | Taiwan | ✅ Production | `RocCalendarSystem` |
+| **Coptic** | Coptic Orthodox Church | ✅ Production | `CopticCalendarSystem` |
+| **Ethiopian**, Amete Alem era | Ethiopia | ✅ Production | `EthiopianAmeteAlemCalendarSystem` |
+| **Islamic**, civil | Tabular, from a Friday | ✅ Production | `IslamicCivilCalendarSystem` |
+| **Islamic**, tabular | Tabular, from a Thursday | ✅ Production | `IslamicTabularCalendarSystem` |
 
 **Total reach: 3.5+ billion potential users worldwide!**
 
@@ -107,7 +114,7 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
 ## ✨ Features
 
 ### Core Features
-- ✅ **9 calendar systems**, and Gregorian
+- ✅ **16 calendar systems**, and Gregorian
 - ✅ **Full Day.js API compatibility** - use all methods you know and love
 - ✅ **Bidirectional conversions** - convert between any calendar systems
 - ✅ **TypeScript support** with complete type definitions
@@ -143,6 +150,8 @@ console.log(nowruz.format('YYYY-MM-DD')); // "2024-03-20"
   - [Amazigh Calendar](#6-amazigh-calendar-berber)
   - [Mars Calendar](#7-mars-calendar-darian)
   - [Indian National Calendar](#8-indian-national-calendar-saka)
+  - [Calendars with fixed rules](#9-calendars-with-fixed-rules)
+- [Helpers](#-helpers)
 - [API Reference](#-api-reference)
 - [Advanced Usage](#-advanced-usage)
 - [Custom Calendar Systems](#-creating-custom-calendar-systems)
@@ -219,7 +228,8 @@ calendars.forEach(({ name, system }) => {
 
 The Hijri (Umm al-Qura), Persian, Hebrew, Ethiopian, Chinese, Korean and Indian calendars are checked
 against [ICU](https://icu.unicode.org/), the library behind `Intl`, in both directions: every
-day from 1900 to 2100, for Hijri every day of AH 1300–1600, and for Indian every day from 1700 to 2400. Conversions do not
+day from 1900 to 2100, for Hijri every day of AH 1300–1600, and for Indian every day from 1700 to 2400. The
+calendars with fixed rules are checked for every day from 1700 to 2400, Japanese from 1873 and Minguo from 1912. Conversions do not
 need `Intl`, so they give the same dates in runtimes without full ICU data, except for the
 Chinese and Korean calendars, which read their months from it.
 
@@ -472,6 +482,69 @@ console.log(date.format('D MMMM YYYY')); // "1 Chaitra 1879"
 - 12 months. Years count from 78 CE and start on 22 March, or on 21 March in a Gregorian leap year
 - Month names come from `Intl`, for example in Hindi, Bengali or Tamil
 - Regional and religious calendars of India, such as Vikram Samvat, are lunisolar and not included
+
+---
+
+### 9. Calendars with fixed rules
+
+```javascript
+import IslamicCivilCalendarSystem from '@calidy/dayjs-calendarsystems/calendarSystems/IslamicCivilCalendarSystem';
+
+dayjs.registerCalendarSystem('islamic-civil', new IslamicCivilCalendarSystem());
+```
+
+| Class | What it is |
+|---|---|
+| `BuddhistCalendarSystem` | Gregorian months, years 543 higher. The year always starts in January |
+| `RocCalendarSystem` | Gregorian months, 1912 is the year 1 |
+| `JapaneseCalendarSystem` | Gregorian months. `year()` is the Gregorian year, because an era can start on any day. `getEra()` has the era |
+| `CopticCalendarSystem` | 13 months, counted from 284 CE |
+| `EthiopianAmeteAlemCalendarSystem` | The Ethiopian calendar, with years 5500 higher |
+| `IslamicCivilCalendarSystem`, `IslamicTabularCalendarSystem` | A fixed cycle of 30 years. The second is always one day ahead |
+
+There is no single Islamic calendar, so the package never chooses one. `HijriCalendarSystem` is the
+Umm al-Qura calendar of Saudi Arabia. Dates that depend on seeing the new moon can differ from all
+three by a day or two, and no calculation can know them.
+
+---
+
+## 🧰 Helpers
+
+Each is an import of its own, so a bundle has only what it uses.
+
+```javascript
+import { formatDate, formatDualDate, getEra, toNumerals } from '@calidy/dayjs-calendarsystems/helpers/intl';
+import { getMonthGrid, getYearMonths } from '@calidy/dayjs-calendarsystems/helpers/grid';
+import { getWeekInfo, startOfWeek, isWeekend } from '@calidy/dayjs-calendarsystems/helpers/weeks';
+import { parseDate, findDateError } from '@calidy/dayjs-calendarsystems/helpers/input';
+import { supportedCalendars } from '@calidy/dayjs-calendarsystems/helpers/calendars';
+
+const date = dayjs('2027-01-01').toCalendarSystem('persian');
+
+// In any language, without a Day.js locale
+formatDate(date, { locale: 'fa' });                       // '۱۱ دی ۱۴۰۵'
+formatDate(date, { locale: 'fa', numerals: 'latn' });     // '11 دی 1405'
+formatDualDate(date, { locale: 'en-GB' });                // '11 Dey 1405 (1 January 2027)'
+toNumerals(date.format('YYYY/MM/DD'), 'arabext');         // '۱۴۰۵/۱۰/۱۱'
+
+// For a date picker
+const { firstDay } = getWeekInfo('fa-IR');                // 6, Saturday
+getMonthGrid(date, { firstDay, weeks: 6 });               // 6 weeks of { date, year, month, day, isInMonth }
+getYearMonths(date, { locale: 'fa' });                    // 12 of { date, month, name, days }
+startOfWeek(date, 'fa-IR');                               // Saturday, 26 December 2026
+isWeekend(date, 'fa-IR');                                 // true, a Friday
+
+// For a text field. The order of the fields is never guessed
+const persian = date.getCalendarSystem();
+parseDate('۱۴۰۵/۱۰/۱۱', persian);                          // { year: 1405, month: 10, day: 11 }
+parseDate('1405/10/31', persian);                         // null, Dey has 30 days
+findDateError(persian, 1405, 10, 31);                     // 'day'
+
+supportedCalendars();                                     // [{ name, className, intlCalendar }, …]
+```
+
+`formatDate()` takes the options of `Intl.DateTimeFormat`. It throws if `Intl` does not know the
+calendar, as for Mars and Amazigh, and never writes a Gregorian date instead.
 
 ---
 
@@ -1114,8 +1187,6 @@ This project is **DUAL LICENSED**:
 ## 🗺️ Roadmap
 
 ### Planned Features
-- [ ] Thai calendar system
-- [ ] Japanese calendar system (with era support)
 - [ ] Vikram Samvat (India)
 - [ ] Date string parsing for non-Gregorian calendars
 - [ ] Advanced locale support with RTL
@@ -1129,7 +1200,7 @@ This project is **DUAL LICENSED**:
 
 ## 📊 Statistics
 
-- **9 calendar systems**, and Gregorian
+- **16 calendar systems**, and Gregorian
 - **3.5+ billion** potential users worldwide
 - **200+ tests** ensuring accuracy
 - **99%+ accuracy** in date conversions

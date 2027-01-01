@@ -47,6 +47,8 @@ tsconfig.tsbuildinfo
 /dist
 /calendarSystems
 /calendarUtils
+/esm
+/helpers
 /index.d.ts
 /*.min.js
 

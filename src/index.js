@@ -556,6 +556,10 @@ export default (options, dayjsClass, dayjsFactory) => {
       return toNative(plain, this.$C, this.$instant);
     },
 
+    getCalendarSystem() {
+      return getCalendarSystem(this.$C);
+    },
+
     daysInMonth() {
       if (!this.isValid()) return NaN;
       return getCalendarSystem(this.$C).daysInMonth(this.$y, this.$M);
@@ -785,6 +789,9 @@ export default (options, dayjsClass, dayjsFactory) => {
     plain.$C = GREGORY;
     return plain;
   };
+
+  /** The calendar system of an instance. */
+  proto.getCalendarSystem = () => getCalendarSystem(GREGORY);
 
   // The `isLeapYear` plugin of Day.js is optional, and replaces this if used.
   if (!proto.isLeapYear) {

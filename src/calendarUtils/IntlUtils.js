@@ -10,7 +10,7 @@
  * Returns a function that remembers results by key. Locales can come from users,
  * so the number of entries is limited.
  */
-const createCache = (limit) => {
+export const createCache = (limit) => {
   const entries = new Map();
   return (key, create) => {
     if (!entries.has(key)) {

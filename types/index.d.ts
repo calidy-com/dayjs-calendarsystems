@@ -6,6 +6,8 @@ declare module 'dayjs' {
     /** The same instant in a registered calendar system. Gregorian by default. */
     toCalendarSystem(calendar?: calendarSystemsPlugin.CalendarSystem): Dayjs;
     isLeapYear(): boolean;
+    /** The calendar system of this object, the Gregorian one for a plain object. */
+    getCalendarSystem(): CalendarSystemBase;
   }
 
   export function registerCalendarSystem(name: calendarSystemsPlugin.CalendarSystem, calendarSystem: CalendarSystemBase): void;
@@ -20,6 +22,24 @@ declare module 'dayjs' {
 declare const calendarSystemsPlugin: PluginFunc;
 declare namespace calendarSystemsPlugin {
   /** The name a calendar system was registered with. */
-  type CalendarSystem = 'amazigh' | 'chinese' | 'dangi' | 'ethiopian' | 'gregory' | 'hebrew' | 'hijri' | 'indian' | 'mars' | 'persian' | (string & {});
+  type CalendarSystem =
+    | 'amazigh'
+    | 'buddhist'
+    | 'chinese'
+    | 'coptic'
+    | 'dangi'
+    | 'ethiopian'
+    | 'ethiopian-amete-alem'
+    | 'gregory'
+    | 'hebrew'
+    | 'hijri'
+    | 'indian'
+    | 'islamic-civil'
+    | 'islamic-tabular'
+    | 'japanese'
+    | 'mars'
+    | 'persian'
+    | 'roc'
+    | (string & {});
 }
 export = calendarSystemsPlugin;
