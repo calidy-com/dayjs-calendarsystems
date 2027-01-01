@@ -10,9 +10,6 @@ export interface WeekInfo {
 /** The first day of the week and the weekend of a region, such as "fa-IR", from CLDR. */
 export function getWeekInfo(locale: string): WeekInfo;
 
-/** The same from the table of this package, which `getWeekInfo()` uses if `Intl` has none. */
-export function getBundledWeekInfo(locale: string): WeekInfo;
-
 /** Start of the week of a date, as weeks start in the region. */
 export function startOfWeek(date: Dayjs, locale: string): Dayjs;
 

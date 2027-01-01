@@ -10,15 +10,25 @@ export interface GridDay {
   isInMonth: boolean;
 }
 
-export interface MonthGridOptions {
-  /** The day on which weeks start, 0 = Sunday (the default). */
-  firstDay?: number;
+/** `firstDay` or `locale` is required, and `firstDay` wins. */
+export type MonthGridOptions = {
   /** A fixed number of weeks, such as 6. By default, as many as the month needs. */
   weeks?: number;
-}
+} & (
+  | {
+      /** The day on which weeks start, 0 = Sunday. */
+      firstDay: number;
+      locale?: string;
+    }
+  | {
+      firstDay?: undefined;
+      /** A region whose weeks the grid follows, such as "fa-IR". */
+      locale: string;
+    }
+);
 
-/** The weeks of the month of a date, in its calendar. */
-export function getMonthGrid(date: Dayjs, options?: MonthGridOptions): GridDay[][];
+/** The weeks of the month of a date, in its calendar. Throws without `firstDay` and `locale`. */
+export function getMonthGrid(date: Dayjs, options: MonthGridOptions): GridDay[][];
 
 export interface YearMonth {
   /** The first day of the month. */
