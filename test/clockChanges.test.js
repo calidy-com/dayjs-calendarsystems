@@ -12,6 +12,8 @@ import HebrewCalendarSystem from "../src/calendarSystems/HebrewCalendarSystem";
 import HijriCalendarSystem from "../src/calendarSystems/HijriCalendarSystem";
 import PersianCalendarSystem from "../src/calendarSystems/PersianCalendarSystem";
 
+const { PROCESS_ZONES, TARGET_ZONES } = require("../scripts/icu-crosscheck/checks");
+
 /* global setTimeZone */
 
 const SYSTEMS = {
@@ -139,10 +141,10 @@ test("dayjs.tz(): a clock change of the process does not move the end of a month
     range([2008, 0, 1], [2030, 0, 1]).filter((day) => [3, 8, 9].includes(day[1])).forEach((day) => {
       const text = `${new Date(Date.UTC(...day)).toISOString().slice(0, 10)}T12:00`;
       const date = dayjs.tz(text, zone);
-      // Day.js itself can be an hour off near a clock change of the process.
-      if (date.format("YYYY-MM-DDTHH:mm") !== text) return;
-      const end = date.toCalendarSystem("persian").endOf("day");
-      expect([zone, dayIn(zone, end)]).toEqual([zone, dayIn(zone, date)]);
+      const native = date.toCalendarSystem("persian");
+      // Day.js itself can show another hour near a clock change of the process.
+      expect([zone, text, native.format("HH:mm")]).toEqual([zone, text, "12:00"]);
+      expect([zone, dayIn(zone, native.endOf("day"))]).toEqual([zone, text.slice(0, 10)]);
     });
   });
 });
@@ -197,5 +199,89 @@ describe("dayjs.tz() to the millisecond", () => {
     expect(second.format("HH:mm Z")).toBe("01:00 -05:00");
     expect(iso(second.set("minute", 30))).toBe("2025-11-02T06:30:00.000Z");
     expect(iso(second.endOf("hour"))).toBe("2025-11-02T06:59:59.999Z");
+  });
+});
+
+describe("the instant of an object in a named zone", () => {
+  const persian = (date) => date.toCalendarSystem("persian");
+  const view = (date) => `${date.toISOString()} ${date.format("YYYY-MM-DD HH:mm:ss Z")}`;
+
+  test("does not depend on a clock change of the process at that moment", () => {
+    setTimeZone("Europe/London");
+    const instant = "2023-10-29T01:00:00.000Z";
+    const expected = `${instant} 1402-08-07 01:00:00 +00:00`;
+    expect(view(persian(dayjs(instant).tz("UTC")))).toBe(expected);
+    expect(view(persian(dayjs(instant)).tz("UTC"))).toBe(expected);
+    expect(view(persian(dayjs.tz("2023-10-29 01:00:00", "UTC")))).toBe(expected);
+    // London skips 01:15 on this day, so that Day.js alone shows 02:15 in Tehran.
+    expect(view(persian(dayjs("2024-03-30T21:45Z")).tz("Asia/Tehran")))
+      .toBe("2024-03-30T21:45:00.000Z 1403-01-12 01:15:00 +03:30");
+  });
+
+  test.each(["UTC", "Europe/London", "Asia/Tehran"])("counts the seconds of old offsets, process in %s", (zone) => {
+    setTimeZone(zone);
+    const instant = "1905-06-01T00:00:00.000Z";
+    const day = `1284-03-${new Intl.DateTimeFormat("en-u-ca-persian", { day: "2-digit", timeZone: "UTC" }).format(new Date(instant))}`;
+    [["Asia/Tehran", "03:25:44"], ["Asia/Riyadh", "03:06:52"], ["Europe/Paris", "00:09:21"]].forEach(([target, time]) => {
+      [dayjs(instant).tz(target), dayjs.tz(`1905-06-01 ${time}`, target)].forEach((date) => {
+        expect(persian(date).format("YYYY-MM-DD HH:mm:ss")).toBe(`${day} ${time}`);
+        expect(persian(date).toISOString()).toBe(instant);
+      });
+    });
+  });
+
+  test("keeps the offset that Day.js shows after its own arithmetic", () => {
+    ["UTC", "Europe/London", "America/New_York"].forEach((zone) => {
+      setTimeZone(zone);
+      // Day.js shows 12:00 -05:00 here, although New York is at -04:00 by then.
+      [dayjs.tz("2025-03-08T12:00", "America/New_York"), dayjs("2025-03-08T17:00Z").tz("America/New_York")]
+        .forEach((date) => expect(persian(date.add(1, "day")).toISOString()).toBe("2025-03-09T17:00:00.000Z"));
+    });
+  });
+
+  test("survives the way back to Day.js and to other offsets", () => {
+    PROCESS_ZONES.forEach((zone) => {
+      setTimeZone(zone);
+      ["2023-10-29T01:00:00.000Z", "2024-03-30T21:45:00.000Z", "2024-03-31T01:30:00.000Z", "1905-06-01T00:00:00.000Z"].forEach((instant) => {
+        TARGET_ZONES.forEach((target) => {
+          const date = persian(dayjs(instant)).tz(target);
+          const label = `${zone} ${target}`;
+          const same = (name, other) => expect([label, name, other.toISOString()]).toEqual([label, name, instant]);
+          same("gregory", date.toCalendarSystem("gregory"));
+          same("gregory and back", persian(date.toCalendarSystem("gregory")));
+          same("hijri", date.toCalendarSystem("hijri"));
+          same("utc", date.utc());
+          same("local", date.local());
+          same("utcOffset", date.utcOffset(180));
+          same("other zone", date.tz("America/New_York").tz(target));
+          const fields = "YYYY-MM-DD HH:mm:ss";
+          expect([label, date.tz("Asia/Tokyo", true).format(fields)]).toEqual([label, date.format(fields)]);
+          same("clone", date.clone().locale("en"));
+          expect([label, persian(dayjs(instant)).utcOffset(180).format()]).toEqual([label, date.utcOffset(180).format()]);
+        });
+      });
+    });
+  });
+});
+
+describe("a clock change of 30 minutes, on Lord Howe Island", () => {
+  // 2023-04-02: 02:00 +11:00 becomes 01:30 +10:30. 2023-10-01: 02:00 +10:30 becomes 02:30 +11:00.
+  const cases = [
+    ["2023-04-01T15:15:00.000Z", "01:45 +10:30", "01:00 +11:00", "01:59 +10:30", "01:10 +11:00"],
+    ["2023-04-01T14:45:00.000Z", "01:45 +11:00", "01:00 +11:00", "01:59 +11:00", "01:10 +11:00"],
+    ["2023-09-30T15:45:00.000Z", "02:45 +11:00", "02:30 +11:00", "02:59 +11:00", "02:40 +11:00"],
+  ];
+  const clock = (date) => date.format("HH:mm Z");
+
+  test.each(cases)("%s, %s: startOf, endOf and set", (instant, now, start, end, minute) => {
+    ["UTC", "Australia/Lord_Howe"].forEach((zone) => {
+      setTimeZone(zone);
+      const date = dayjs(instant).tz("Australia/Lord_Howe").toCalendarSystem("persian");
+      expect([date, date.startOf("hour"), date.endOf("hour"), date.set("minute", 10)].map(clock))
+        .toEqual([now, start, end, minute]);
+    });
+    // Also without a named zone, in a process that runs there.
+    const local = dayjs(instant).toCalendarSystem("persian");
+    expect([local, local.startOf("hour"), local.set("minute", 10)].map(clock)).toEqual([now, start, minute]);
   });
 });
