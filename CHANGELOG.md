@@ -51,6 +51,20 @@ Thank you to all contributors who made this release possible! 🎉
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.2](https://github.com/calidy-com/dayjs-calendarsystems/compare/v2.1.1...v2.1.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* accept years, months and days as text in fromCalendarSystem() ([5a36f9f](https://github.com/calidy-com/dayjs-calendarsystems/commit/5a36f9f7964ab57831f1930aafa5e928c42f6323))
+* check the input of nativeToDay() before any arithmetic ([64f6b78](https://github.com/calidy-com/dayjs-calendarsystems/commit/64f6b78bc90001679509963dd6477bf326a4f353))
+* fail at once on dates that Date cannot hold ([66e384e](https://github.com/calidy-com/dayjs-calendarsystems/commit/66e384e345e4b77f59122e3964a04556c6842d27))
+* make Hijri, Persian and Ethiopian conversions equal ICU ([eb4024c](https://github.com/calidy-com/dayjs-calendarsystems/commit/eb4024cd834b9dd3922c827d202ddaee2a5566e4))
+* make Hijri, Persian and Ethiopian conversions equal ICU ([ea843dc](https://github.com/calidy-com/dayjs-calendarsystems/commit/ea843dccb3e5c52cb7b28dc8102863e60af3f3eb))
+* reject impossible years, months and days before converting them ([0c39003](https://github.com/calidy-com/dayjs-calendarsystems/commit/0c390036679857377670adbba231fc610a85ba92))
+* use one leap year rule in the Amazigh calendar ([b25074d](https://github.com/calidy-com/dayjs-calendarsystems/commit/b25074d3620cb860cec92c8b3e050a8ee684c359))
+* use one leap year rule in the Amazigh calendar ([df8836c](https://github.com/calidy-com/dayjs-calendarsystems/commit/df8836c1eac00d2ce0693c5ccb63a4fd634c1779))
+
 ## [2.0.0](https://github.com/calidy-com/dayjs-calendarsystems/compare/v1.11.3...v2.0.0) (2025-11-05)
 
 ### ⚠ BREAKING CHANGES
