@@ -125,10 +125,11 @@ const sourceOf = ({ $d, $ms, $offset, $x }, hasExactOffsets) => {
       ? offsetAt($timezone, instant) / MS_PER_MINUTE
       : -processOffsetAt(instant) -
         Math.round((instant - (localDate - $ms)) / MS_PER_MINUTE);
-    // Day.js rounds offsets, and takes those up to 16 for hours.
-    return Math.abs(offset) <= 16
-      ? Math.abs(offset * 60 - ($offset ?? 0)) <= 30
-      : Math.abs(offset - ($offset ?? 0)) <= (isExact ? 8 : 1);
+    // Day.js takes offsets up to 16 for hours, and older versions round them.
+    const isHours = Math.abs(offset) <= 16;
+    const isRounded = isExact && !hasExactOffsets;
+    const difference = offset * (isHours ? 60 : 1) - ($offset ?? 0);
+    return Math.abs(difference) <= (isRounded ? (isHours ? 29 : 8) : 1);
   };
   if ($offset === undefined) {
     // In UTC mode, for an offset of 0.
